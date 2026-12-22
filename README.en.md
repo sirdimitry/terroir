@@ -2,6 +2,22 @@
 
 [Русский](README.md) · [Download APK](https://github.com/sirdimitry/terroir/releases/latest) · Android 8+
 
+## Why TERROIR?
+
+**Terroir** is a French wine term for the character of a wine and the place it comes from. Soil, climate, terrain, the natural environment and local winemaking traditions all contribute to that character. It is not simply a geographical label or a grape variety. [OIV definition](https://www.oiv.int/index.php/node/3362).
+
+We considered a few names at the beginning:
+
+| Name | Meaning |
+|---|---|
+| **Terroir** | A wine's character, linked to the place it comes from. |
+| **Cuvée** | A particular batch or blend of wine. Short and elegant. |
+| **Millésime** | The vintage, or grape harvest year. A lovely name for a vintage collection. |
+| **Cave Privée** | A private wine cellar. Perfect for a personal shelf. |
+| **Vinea** | Latin for a vine or vineyard. |
+
+We settled on **TERROIR** because the app is more than a shelf of bottles: it helps you discover a wine's grape, origin, style and characteristics and compare them with your own taste. The name is not tied to just one shop or country, leaving room to grow. And the letter T happens to look rather good with a grapevine wrapped around it. :)
+
 Just before New Year I decided to build a little app to help me choose wine at **Lenta (for now)**. I like beautiful labels, but they are not a particularly reliable search engine. :) More stores may follow.
 
 Choose a grape, style, sweetness, body, acidity, origin, producer or budget. TERROIR checks the selected store when prices and availability are known, and falls back to clearly labelled near matches when exact matches do not exist. Wines without a confirmed local price are tucked away in an expandable reference list.
