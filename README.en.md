@@ -25,9 +25,9 @@ Just before New Year I decided to build a little app to help me choose wine at *
 Choose a grape, style, sweetness, body, acidity, origin, producer or budget. TERROIR checks the selected store when prices and availability are known, and falls back to clearly labelled near matches when exact matches do not exist. Wines without a confirmed local price are tucked away in an expandable reference list.
 
 - A personal, local-only wine shelf with notes, photos and ratings.
-- Store-specific catalogue and prices with a last-checked timestamp; no orders or checkout.
+- Store-specific still and sparkling wine catalogue and prices with a last-checked timestamp; no orders or checkout.
 - International wine references: X-Wines (100,646 wines, 62 countries), LWIN via Open Wine Atlas (184,842 wine records), Russian Wine Guide (5,085 records) and a separate Open Food Facts wine subset (20,378 records). Approximately 311k source records, not unique bottles.
-- Local multilingual label OCR and barcode scanning. There are plenty of label scanners already, so this is a useful extra, not a revolution.
+- Live EAN/UPC barcode scanning and GTIN extraction from GS1 Data Matrix and QR codes. The camera closes automatically on a valid product code; frames are not saved. Experimental local multilingual label OCR is available in Settings, off by default. The Verified by GS1 button opens the official free browser lookup (30 queries per 24 hours; no public API).
 - Russian, English, French, Spanish and Italian UI; no account or dedicated server.
 
 ## Screenshots

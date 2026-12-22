@@ -8,8 +8,8 @@ import org.json.*;
 import java.util.concurrent.*;
 import java.io.*;
 public class UiAuditRunner extends Instrumentation {
-    MainActivity a; boolean quick;
-    @Override public void onCreate(Bundle b){super.onCreate(b);quick="true".equals(b.getString("quick"));start();}
+    MainActivity a; boolean quick,market;
+    @Override public void onCreate(Bundle b){super.onCreate(b);quick="true".equals(b.getString("quick"));market="true".equals(b.getString("market"));start();}
     String js(String script)throws Exception{
         CountDownLatch latch=new CountDownLatch(1);
         String[] result={null};
@@ -46,6 +46,11 @@ public class UiAuditRunner extends Instrumentation {
                 JSONObject kr=new JSONObject((String)new JSONTokener(keyboard).nextValue());
                 finish(ir.getBoolean("ok")&&kr.getBoolean("ok")?Activity.RESULT_OK:Activity.RESULT_CANCELED,out);return;
             }
+            if(market){
+                MarketAudit.run(a);
+                out.putString("stream","MARKET AND GS1 PASS");
+                finish(Activity.RESULT_OK,out);return;
+            }
             int total=0,errors=0;
             int[][] sizes={{320,640,100},{375,700,100},{430,820,100},{700,420,100},{320,640,130},{430,820,150}};
             String[] langs={"ru","en","fr","es","it"};
@@ -60,6 +65,6 @@ public class UiAuditRunner extends Instrumentation {
             out.putString("stream","UI MATRIX: "+total+" screens, "+errors+" geometry warnings");
             Log.i("TerroirUIQA","UI MATRIX: "+total+" screens, "+errors+" geometry warnings");
             finish(errors==0?Activity.RESULT_OK:Activity.RESULT_CANCELED,out);
-        }catch(Exception e){Log.e("TerroirUIQA","Failed",e);out.putString("stream",e.toString());finish(Activity.RESULT_CANCELED,out);}
+        }catch(Throwable e){Log.e("TerroirUIQA","Failed",e);out.putString("stream",e.toString());finish(Activity.RESULT_CANCELED,out);}
     }
 }
