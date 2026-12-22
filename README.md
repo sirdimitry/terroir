@@ -1,12 +1,10 @@
-<p align="center"><img src="Terroir-icon.png" width="128" alt="TERROIR"></p>
-
-# TERROIR 🍇
+<p align="center"><img src="docs/branding/terroir-banner.png" width="100%" alt="TERROIR — A personal wine collection"></p>
 
 [English](README.en.md) · [Скачать APK](https://github.com/sirdimitry/terroir/releases/latest) · Android 8+
 
 ## Почему TERROIR?
 
-**Terroir** (теруа́р) — французское слово о характере вина и места, где оно родилось. Почва, климат, рельеф, природная среда и местные винодельческие традиции влияют на то, каким получается вино. Это не просто географическое название и не сорт винограда. [Определение OIV](https://www.oiv.int/index.php/node/3362).
+<p><img align="left" src="docs/branding/terroir-initial.png" width="72" alt="T"><strong>erroir</strong> (теруа́р) — французское слово о характере вина и места, где оно родилось. Почва, климат, рельеф, природная среда и местные винодельческие традиции влияют на то, каким получается вино. Это не просто географическое название и не сорт винограда. <a href="https://www.oiv.int/index.php/node/3362">Определение OIV</a>.</p>
 
 В начале мы перебрали несколько названий:
 

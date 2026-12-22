@@ -1,10 +1,10 @@
-# TERROIR 🍇
+<p align="center"><img src="docs/branding/terroir-banner.png" width="100%" alt="TERROIR — A personal wine collection"></p>
 
 [Русский](README.md) · [Download APK](https://github.com/sirdimitry/terroir/releases/latest) · Android 8+
 
 ## Why TERROIR?
 
-**Terroir** is a French wine term for the character of a wine and the place it comes from. Soil, climate, terrain, the natural environment and local winemaking traditions all contribute to that character. It is not simply a geographical label or a grape variety. [OIV definition](https://www.oiv.int/index.php/node/3362).
+<p><img align="left" src="docs/branding/terroir-initial.png" width="72" alt="T"><strong>erroir</strong> is a French wine term for the character of a wine and the place it comes from. Soil, climate, terrain, the natural environment and local winemaking traditions all contribute to that character. It is not simply a geographical label or a grape variety. <a href="https://www.oiv.int/index.php/node/3362">OIV definition</a>.</p>
 
 We considered a few names at the beginning:
 
