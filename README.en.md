@@ -16,6 +16,8 @@ We considered a few names at the beginning:
 | **Cave Privée** | A private wine cellar. Perfect for a personal shelf. |
 | **Vinea** | Latin for a vine or vineyard. |
 
+And, of course, there is already **Vivino**. :)
+
 We settled on **TERROIR** because the app is more than a shelf of bottles: it helps you discover a wine's grape, origin, style and characteristics and compare them with your own taste. The name is not tied to just one shop or country, leaving room to grow. And the letter T happens to look rather good with a grapevine wrapped around it. :)
 
 Just before New Year I decided to build a little app to help me choose wine at **Lenta (for now)**. I like beautiful labels, but they are not a particularly reliable search engine. :) More stores may follow.

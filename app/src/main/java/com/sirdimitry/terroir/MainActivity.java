@@ -23,6 +23,7 @@ public class MainActivity extends Activity {
  @JavascriptInterface public void tasteAdvanced(String id,String options){task(id,()->db.tasteAdvanced(new JSONObject(options)));}
  @JavascriptInterface public void status(String id){task(id,()->db.status());}
  @JavascriptInterface public void search(String id,String source,String query,int limit){task(id,()->db.list(source,query,limit));}
+ @JavascriptInterface public void suggestProducts(String id,String source,String shop,String query){task(id,()->db.suggestProducts(source,shop,query));}
  @JavascriptInterface public void init(String id){task(id,()->{android.content.SharedPreferences p=getSharedPreferences("private",0);ArrayList<String> req=new ArrayList<>();if(!p.getBoolean("seed_v2_attrs",false)){req.add(WineStore.RUS);req.add(WineStore.XW);}if(!p.getBoolean("seed_lwin",false))req.add(WineStore.LWIN);if(!p.getBoolean("seed_off_v1",false))req.add(WineStore.OFF);db.seedBuiltIn(req,(n,t)->progress(id,n,t));p.edit().putBoolean("seeded",true).putBoolean("seed_v2_attrs",true).putBoolean("seed_lwin",true).putBoolean("seed_off_v1",true).putBoolean("seed_lenta_v1",true).commit();JSONObject r=db.status();android.util.Log.i("TerroirQA","source counts: "+r.toString());return r;});}
  @JavascriptInterface public void wineSensed(String id,String query){task(id,()->db.wineSensedOnline(query));}
  @JavascriptInterface public void download(String id,String source){task(id,()->{db.download(source,(n,t)->progress(id,n,t));return db.status();});}
