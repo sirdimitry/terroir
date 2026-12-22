@@ -85,6 +85,13 @@ body.ime-open header .gear{height:44px;min-height:44px}
 body.ime-open .toast{bottom:12px}
 @media(max-width:350px){header{padding-left:14px;padding-right:14px}.hero .placeholder{width:100%}.detail .line{grid-template-columns:minmax(0,1fr)}.wine-item .item-main,.wine-main-action{gap:8px}.wine-main-action>img,.wine-main-action>.placeholder{flex-basis:44px;width:44px}.price-footer{gap:6px;padding:10px}.refs-toggle{gap:6px}}
 @media(max-height:420px){header{min-height:48px}.sheet{max-height:calc(100dvh - 12px)}}
+/* Uniform bottle silhouettes; preserve the original photo elsewhere. */
+.shelf-art{width:100%;height:127px;position:relative;display:grid;place-items:center;flex:none;isolation:isolate}
+.shelf-art svg{height:124px;width:55px;max-width:100%;display:block}
+.shelf-art .shelf-label{position:absolute;top:66px;left:50%;transform:translateX(-50%);width:29px;height:36px;background:#f1e4c9;color:#3d382f;font:600 5.2px/1.2 Manrope,sans-serif;overflow:hidden;display:grid;place-items:center;text-align:center;padding:1px;overflow-wrap:anywhere}
+.shelf-art .shelf-label img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mix-blend-mode:normal;transform:none;}
+.shelf-art .shelf-packshot{position:absolute;inset:0;width:100%;height:127px;object-fit:contain;mix-blend-mode:normal;opacity:0;pointer-events:none;transform:none;transition:opacity .2s}
+.shelf-art.packshot-ready .shelf-packshot{opacity:1}.shelf-art.packshot-ready svg,.shelf-art.packshot-ready .shelf-label{visibility:hidden}
 </style></head><body><header><span class="brand">TERROIR</span><button class="gear" data-act="settings" aria-label="Настройки"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path d="M10 3h4l.7 2.6 2.1 1.2 2.6-.7 2 3.5-1.9 1.9v2l1.9 1.9-2 3.5-2.6-.7-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.6.7-2-3.5 1.9-1.9v-2L2.6 9.6l2-3.5 2.6.7 2.1-1.2L10 3Z"/></svg></button></header><main id="main"></main><nav id="nav"></nav><div id="toast"></div><script src="taste-index.js"></script><script src="app.js"></script><script src="i18n.js"></script></body></html>
 
 

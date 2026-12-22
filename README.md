@@ -46,7 +46,7 @@
 
 ## Установить
 
-1. Открыть [Releases](https://github.com/sirdimitry/terroir/releases/latest) и скачать `Terroir-0.1.14.apk`.
+1. Открыть [Releases](https://github.com/sirdimitry/terroir/releases/latest) и скачать `Terroir-0.1.15.apk`.
 2. Разрешить установку из источника, из которого открывается APK, если Android об этом спросит.
 3. Открыть **Каталог**, выбрать город и магазин. Первая загрузка каталога требует интернета; после неё данные кэшируются на устройстве.
 
