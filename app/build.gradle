@@ -2,7 +2,8 @@ plugins { id 'com.android.application' }
 android {
  namespace 'com.sirdimitry.terroir'
  compileSdk 36
- defaultConfig { applicationId 'com.sirdimitry.terroir'; minSdk 26; targetSdk 34; versionCode 12; versionName '0.1.11' }
+ defaultConfig { applicationId 'com.sirdimitry.terroir'; minSdk 26; targetSdk 34; versionCode 13; versionName '0.1.12'; testInstrumentationRunner 'com.sirdimitry.terroir.UiAuditRunner' }
+ buildTypes { debug { applicationIdSuffix '.qa' } }
  compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
  packaging { jniLibs { useLegacyPackaging = true } }
 }
