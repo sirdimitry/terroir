@@ -76,6 +76,23 @@ final class BottleReader {
         }
         return new String[]{"",""};
     }
+    /** First find a product quickly; then scan overlapping regions for other codes in the same frame. */
+    static List<String[]> readFrameAll(byte[] frame,int w,int h){
+        LinkedHashMap<String,String[]> found=new LinkedHashMap<>();String[] first=readFrame(frame,w,h);if(first[0].isEmpty())return new ArrayList<>();remember(found,first[0],first[1]);
+        byte[] data=Arrays.copyOf(frame,w*h);int cw=w,ch=h;long deadline=android.os.SystemClock.elapsedRealtime()+850;
+        float[][] regions={{0,0,1,1},{0,0,1,.62f},{0,.38f,1,1},{0,0,.62f,1},{.38f,0,1,1},{0,0,.64f,.64f},{.36f,0,1,.64f},{0,.36f,.64f,1},{.36f,.36f,1,1}};
+        for(int angle=0;angle<4;angle++){
+            PlanarYUVLuminanceSource full=new PlanarYUVLuminanceSource(data,cw,ch,0,0,cw,ch,false);
+            for(float[] g:regions){int l=(int)(cw*g[0]),t=(int)(ch*g[1]),r=(int)(cw*g[2]),b=(int)(ch*g[3]);if(r-l<32||b-t<32)continue;
+                LuminanceSource crop=full.crop(l,t,r-l,b-t);for(List<BarcodeFormat> formats:Arrays.asList(LINEAR,MATRIX)){Result result=tryDecode(crop,formats,false,false);if(result!=null){String product=fromResult(result);if(!product.isEmpty())remember(found,product,result.getBarcodeFormat().name());}}
+                if(found.size()>=4||android.os.SystemClock.elapsedRealtime()>deadline)return new ArrayList<>(found.values());
+            }
+            if(angle<3){byte[] next=new byte[data.length];for(int y=0;y<ch;y++)for(int x=0;x<cw;x++)next[x*ch+ch-1-y]=data[y*cw+x];data=next;int t=cw;cw=ch;ch=t;}
+        }return new ArrayList<>(found.values());
+    }
+    static void remember(Map<String,String[]> out,String code,String format){
+        String key=String.format(Locale.ROOT,"%14s",code).replace(' ','0');String[] prior=out.get(key);if(prior==null)out.put(key,new String[]{code,format});else if(!Arrays.asList(prior[1].split(" / ")).contains(format))prior[1]+=" / "+format;
+    }
     static boolean meaningful(String s){
         if(s==null)return false;
         int useful=0;

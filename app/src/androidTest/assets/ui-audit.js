@@ -4,7 +4,7 @@ const fixtureLocal={...fixtureWine,uid:'audit-only',notes:'LongNoteWithUnbrokenT
 const fixtureStores=[{id:'9988',cityName:'Санкт-Петербург',address:'проспект Испытателей, дом 123, корпус 45, торговый центр «Очень длинное название»',type:'hypermarket'},{id:'9989',cityName:'Санкт-Петербург',address:'наб. Реки Фонтанки, 999',type:'supermarket'}];
 function auditSetup(lang,view){
   document.querySelectorAll('#overlay').forEach(x=>x.remove()); document.body.classList.remove('ime-open','sheet-open');document.body.classList.add('reduced');
-  prefs.lang=lang;prefs.reduced=true;prefs.store='9988';prefs.address=fixtureStores[0].cityName+' · '+fixtureStores[0].address;
+  rootPages={};activeRoot=roots.includes(view)?view:'shelf';lastShown='';catalogState=null;catalogInFlight=null;storeQuery=null;scanConflicts=[];prefs.lang=lang;prefs.reduced=true;prefs.store='9988';prefs.address=fixtureStores[0].cityName+' · '+fixtureStores[0].address;
   shelf=[fixtureLocal,fixtureRef];current=fixtureRef;pendingForm=fixtureLocal;history=[];tasteResultState=null;scanSnapshot=null;searchResult=null;
   stats={lenta:{count:345,updated:Date.now(),note:'магазин 9988'}};
   for(let [key] of databases) stats[key]={count:123456,updated:Date.now(),bytes:123456789};

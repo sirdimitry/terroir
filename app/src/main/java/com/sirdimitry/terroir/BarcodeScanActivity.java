@@ -85,10 +85,10 @@ public final class BarcodeScanActivity extends Activity implements SurfaceHolder
             if(done||camera!=source||generation!=token||!reading.compareAndSet(false,true))return;
             int w=previewSize.width,h=previewSize.height;
             worker.execute(()->{
-                String[] result={"",""};try{result=BottleReader.readFrame(data,w,h);}catch(Exception ignored){}
-                final String[] decoded=result;
-                main.post(()->{reading.set(false);if(done||!resumed||generation!=token||camera!=source){if(!done&&resumed&&camera!=null)nextFrame();return;}if(!decoded[0].isEmpty()){
-                    done=true;Intent reply=new Intent();reply.putExtra("barcode",decoded[0]);reply.putExtra("codeType",decoded[1]);setResult(RESULT_OK,reply);releaseCamera();finish();
+                List<String[]> result=new ArrayList<>();try{result=BottleReader.readFrameAll(data,w,h);}catch(Exception ignored){}
+                final List<String[]> decoded=result;
+                main.post(()->{reading.set(false);if(done||!resumed||generation!=token||camera!=source){if(!done&&resumed&&camera!=null)nextFrame();return;}if(!decoded.isEmpty()){
+                    done=true;Intent reply=new Intent();reply.putExtra("barcode",decoded.get(0)[0]);reply.putExtra("codeType",decoded.get(0)[1]);org.json.JSONArray codes=new org.json.JSONArray();for(String[] item:decoded)codes.put(WineStore.obj("barcode",item[0],"codeType",item[1]));reply.putExtra("codes",codes.toString());setResult(RESULT_OK,reply);releaseCamera();finish();
                 }else{main.postDelayed(this::nextFrame,90);}});
             });
         });}catch(Exception ignored){}
