@@ -74,3 +74,5 @@
 Сборка: Android Studio или JDK 17+ (проверено на JDK 21), Android SDK 36, Gradle 8.13. `./gradlew :app:assembleDebug` либо `gradlew.bat :app:assembleDebug` на Windows. Для собственной release-сборки нужен свой ключ подписи. Ключ автора и его пароль в репозиторий не входят. [Сведения о сторонних компонентах](THIRD-PARTY-NOTICES.md).
 
 Автор: [sirdimitry](https://github.com/sirdimitry).
+
+P. S. Интерфейс уже говорит на пяти языках: русском, английском, французском, испанском и итальянском. Кто знает, может, после «Ленты» замахнусь и на мировой рынок. :)

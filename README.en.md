@@ -48,3 +48,5 @@ See [data sources and licences](DATA-LICENSES.md): X-Wines CC0, LWIN CC BY 4.0, 
 Build using JDK 17+ (JDK 21 tested), Android SDK 36 and `./gradlew :app:assembleDebug`. No signing keys are stored in the repository. Shelf, photos and notes stay on the device; external text/barcode lookup sends the query, not your personal shelf or label image.
 
 Author: [sirdimitry](https://github.com/sirdimitry).
+
+P.S. The interface already speaks five languages: Russian, English, French, Spanish and Italian. Who knows? After Lenta, perhaps I’ll take on the global market. :)
