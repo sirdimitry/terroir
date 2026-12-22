@@ -96,7 +96,31 @@ body.ime-open .toast{bottom:12px}
 .update-banner{position:fixed;z-index:8;top:69px;left:50%;transform:translateX(-50%);width:min(calc(100% - 28px),440px);padding:14px 15px 11px;background:#dce1ce;color:#303c26;border:1px solid #969e83;box-shadow:0 6px 20px #30382318;animation:updateIn .25s ease both}
 .update-banner-title{display:flex;align-items:center;flex-wrap:wrap;gap:7px;line-height:1.35;font-size:15px}.update-dot{width:7px;height:7px;background:#506243;display:inline-block;flex:none}.update-version{font-size:12px;font-weight:750;color:#35442e;margin-left:auto}.update-banner p{font-size:12px;margin:6px 0 10px;line-height:1.5}.update-actions{justify-content:flex-end;flex-wrap:wrap;gap:8px}.update-actions button{min-height:44px;padding:8px 11px;line-height:1.25;font-size:12px}.update-open{background:#465b39;border-color:#465b39;color:#fff}.update-later{border:0;color:#35442e}.ime-open .update-banner{display:none}@keyframes updateIn{from{opacity:0;transform:translate(-50%,-7px)}to{opacity:1;transform:translate(-50%,0)}}
 .code-choice{display:block;width:100%;margin:7px 0;text-align:left;background:#faf6ef;border:1px solid #aeb39c;overflow-wrap:anywhere}.code-choice small{display:block;margin-top:3px}
-</style></head><body><header><span class="brand">TERROIR</span><button class="gear" data-act="settings" aria-label="Настройки"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path d="M10 3h4l.7 2.6 2.1 1.2 2.6-.7 2 3.5-1.9 1.9v2l1.9 1.9-2 3.5-2.6-.7-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.6.7-2-3.5 1.9-1.9v-2L2.6 9.6l2-3.5 2.6.7 2.1-1.2L10 3Z"/></svg></button></header><main id="main"></main><nav id="nav"></nav><div id="toast"></div><script src="taste-index.js"></script><script src="app.js"></script><script src="i18n.js"></script></body></html>
+
+/* State feedback: compact, square, and in the original wine/sage palette. */
+button:active{transform:translateY(1px) scale(.98);box-shadow:inset 0 0 0 1px #34392c22}
+button[data-feedback]::after{display:inline-block;margin-inline-start:.35em;vertical-align:middle;line-height:1;font-weight:800}
+button[data-feedback="busy"]{cursor:progress;opacity:.72}
+button[data-feedback="busy"]::after{content:"";width:.85em;height:.85em;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:feedback-spin .7s linear infinite}
+button[data-feedback="success"]{border-color:#667a53;color:#344a2a;background:#dce1ce}
+button[data-feedback="success"]::after{content:"\2713";animation:feedback-check .2s ease-out both}
+button[data-feedback="error"]{border-color:#944b53;box-shadow:inset 0 0 0 1px #944b532c}
+button[data-feedback="error"]::after{content:"!";color:#944b53}
+.toast{display:flex;align-items:center;gap:10px}
+.toast>span:last-child{flex:1;min-width:0}
+.toast-success{background:#465b39;color:#fff}
+.toast-error{background:#843d47;color:#fff}
+.toast-mark{display:grid;place-items:center;flex:none;width:24px;height:24px;border:1px solid currentColor;font-size:16px;line-height:1;font-weight:800;animation:feedback-check .2s ease-out both}
+.toast-error .toast-mark{animation:none}
+.bottle.just-saved{outline:2px solid #899273;outline-offset:-2px;background:#dce1ce;animation:shelf-confirm .42s ease-out both}
+input[role="combobox"]{padding-inline-end:39px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23777b64' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='6'/%3E%3Cpath d='m14.5 14.5 5 5'/%3E%3C/svg%3E");background-size:20px;background-repeat:no-repeat;background-position:right 10px center;transition:border-color .15s,background-color .15s,box-shadow .15s}
+input[role="combobox"]:focus{background-color:#fffaf3}
+@keyframes feedback-spin{to{transform:rotate(360deg)}}
+@keyframes feedback-check{from{opacity:0;transform:scale(.75)}to{opacity:1;transform:scale(1)}}
+@keyframes shelf-confirm{from{background:#b9c3aa}to{background:#dce1ce}}
+body.reduced button:active{transform:none}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+</style></head><body><header><span class="brand">TERROIR</span><button class="gear" data-act="settings" aria-label="Настройки"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path d="M10 3h4l.7 2.6 2.1 1.2 2.6-.7 2 3.5-1.9 1.9v2l1.9 1.9-2 3.5-2.6-.7-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.6.7-2-3.5 1.9-1.9v-2L2.6 9.6l2-3.5 2.6.7 2.1-1.2L10 3Z"/></svg></button></header><main id="main"></main><nav id="nav"></nav><div id="toast" aria-live="polite" aria-atomic="true"></div><script src="taste-index.js"></script><script src="app.js"></script><script src="i18n.js"></script></body></html>
 
 
 
