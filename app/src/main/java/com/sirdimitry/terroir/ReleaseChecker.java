@@ -13,6 +13,21 @@ final class ReleaseChecker {
     static final String API="https://api.github.com/repos/sirdimitry/terroir/releases/latest";
     static final String RELEASES="https://github.com/sirdimitry/terroir/releases";
     static boolean due(long last,long now){return last<0||now<last||now-last>=INTERVAL;}
+    static boolean shouldStart(long last,long now,boolean running,boolean manual){return !running&&(manual||due(last,now));}
+    static JSONObject manualResult(JSONObject found,String installed)throws JSONException {
+        if(found==null||version(installed)==null)return new JSONObject().put("status","error");
+        if(found.length()==0)return new JSONObject().put("status","current").put("version",installed);
+        String remote=found.optString("version"),page=found.optString("releaseUrl");
+        if(!newer(installed,remote)||!page.equals(RELEASES+"/tag/v"+remote))return new JSONObject().put("status","error");
+        return new JSONObject().put("status","available").put("version",remote).put("releaseUrl",page);
+    }
+    static JSONObject apiResult(JSONObject release,String installed)throws JSONException {
+        JSONObject parsed=parse(release,installed);if(parsed.length()>0)return parsed;
+        String tag=release.optString("tag_name");
+        if(version(installed)!=null&&version(tag)!=null&&tag.startsWith("v")&&!release.optBoolean("draft",true)&&!release.optBoolean("prerelease",true)&&release.optString("html_url").equals(RELEASES+"/tag/"+tag)&&!newer(installed,tag))return parsed;
+        // An invalid or newer inaccessible release is not evidence that the current app is up to date.
+        return null;
+    }
     static int[] version(String raw){if(raw==null||!raw.matches("v?[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}"))return null;String[] s=raw.replaceFirst("^v","").split("\\.");return new int[]{Integer.parseInt(s[0]),Integer.parseInt(s[1]),Integer.parseInt(s[2])};}
     static boolean newer(String current,String remote){int[] a=version(current),b=version(remote);if(a==null||b==null)return false;for(int i=0;i<3;i++)if(a[i]!=b[i])return b[i]>a[i];return false;}
     static JSONObject parse(JSONObject release,String installed)throws JSONException {
@@ -26,7 +41,7 @@ final class ReleaseChecker {
     }
     static JSONObject fetchApi(String installed)throws Exception {
         HttpURLConnection c=(HttpURLConnection)new URL(API).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(8000);c.setReadTimeout(8000);c.setRequestProperty("Accept","application/vnd.github+json");c.setRequestProperty("User-Agent","Terroir-Android-UpdateCheck");
-        try{if(c.getResponseCode()!=200)return null;try(InputStream in=c.getInputStream();ByteArrayOutputStream buffer=new ByteArrayOutputStream()){byte[] b=new byte[8192];int count,total=0;while((count=in.read(b))!=-1){total+=count;if(total>1024*1024)return null;buffer.write(b,0,count);}return parse(new JSONObject(new String(buffer.toByteArray(),StandardCharsets.UTF_8)),installed);}}
+        try{if(c.getResponseCode()!=200)return null;try(InputStream in=c.getInputStream();ByteArrayOutputStream buffer=new ByteArrayOutputStream()){byte[] b=new byte[8192];int count,total=0;while((count=in.read(b))!=-1){total+=count;if(total>1024*1024)return null;buffer.write(b,0,count);}return apiResult(new JSONObject(new String(buffer.toByteArray(),StandardCharsets.UTF_8)),installed);}}
         finally{c.disconnect();}
     }
     static JSONObject fetch(String installed)throws Exception{JSONObject api=null;try{api=fetchApi(installed);}catch(Exception ignored){}if(api!=null)return api;return fetchPublicRelease(installed);}

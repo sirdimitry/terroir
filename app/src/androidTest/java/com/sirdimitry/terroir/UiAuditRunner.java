@@ -33,17 +33,40 @@ public class UiAuditRunner extends Instrumentation {
             try(InputStream in=getContext().getAssets().open("ui-audit.js");ByteArrayOutputStream buf=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)buf.write(b,0,n);script=buf.toString("UTF-8");}
             js(script);
             if(releaseLive){
-                JSONObject release=ReleaseChecker.fetch("0.1.16");if(release==null||!release.optString("version").equals("0.1.17")||!release.optString("releaseUrl").equals(ReleaseChecker.RELEASES+"/tag/v0.1.17"))throw new AssertionError("Previous installed version cannot find published release: "+release);
-                String banner=js("(()=>{nativeReleaseAvailable("+release.toString()+");let el=document.querySelector('#update-banner');return !!el&&el.dataset.version==='0.1.17'&&!!el.querySelector('.update-open')})()");
+                String expected=getTargetContext().getPackageManager().getPackageInfo(getTargetContext().getPackageName(),0).versionName;
+                String[] parts=expected.split("[.]");
+                String oldVersion=parts[0]+"."+parts[1]+"."+Math.max(0,Integer.parseInt(parts[2])-1);
+                JSONObject release=ReleaseChecker.fetch(oldVersion);if(release==null||!release.optString("version").equals(expected)||!release.optString("releaseUrl").equals(ReleaseChecker.RELEASES+"/tag/v"+expected))throw new AssertionError("Previous installed version cannot find published release: "+release);
+                String banner=js("(()=>{nativeReleaseAvailable("+release.toString()+");let el=document.querySelector('#update-banner');return !!el&&el.dataset.version==="+JSONObject.quote(expected)+"&&!!el.querySelector('.update-open')})()");
                 if(!"true".equals(banner))throw new AssertionError("Live update banner failed: "+banner);
-                Log.i("TerroirUIQA","LIVE GitHub release v0.1.17 found from 0.1.16, banner and release page PASS");
+                Log.i("TerroirUIQA","LIVE GitHub version "+expected+" found from "+oldVersion+", banner and release page PASS");
                 out.putString("stream","LIVE GITHUB RELEASE BANNER PASS");finish(Activity.RESULT_OK,out);return;
             }
             if(quick){
+                String installed=getTargetContext().getPackageManager().getPackageInfo(getTargetContext().getPackageName(),0).versionName;
+                String versionCheck=js("(()=>{let expected="+JSONObject.quote(installed)+";if(b.appVersion()!==expected||installedVersion()!==expected)return false;for(let lang of ['ru','en','fr','es','it']){auditSetup(lang,'settings');let row=$('#app-version');if(!row||row.querySelector('strong').textContent!==expected||row.querySelector('span').textContent!==T('\\u0412\\u0435\\u0440\\u0441\\u0438\\u044f \\u043f\\u0440\\u0438\\u043b\\u043e\\u0436\\u0435\\u043d\\u0438\\u044f')||row.getBoundingClientRect().width>innerWidth)return false}auditSetup('ru','shelf');return true})()");
+                if(!"true".equals(versionCheck))throw new AssertionError("Visible version in five settings locales failed: "+versionCheck);
+                Log.i("TerroirUIQA","SETTINGS actual installed version "+installed+" in five locales PASS");
+                if(!ReleaseChecker.shouldStart(500,501,false,true)||ReleaseChecker.shouldStart(500,501,false,false)||ReleaseChecker.shouldStart(500,501,true,true)||ReleaseChecker.shouldStart(-1,0,true,false))throw new AssertionError("Manual force/coalescing gate failed");
+                if(!ReleaseChecker.manualResult(null,installed).optString("status").equals("error")||!ReleaseChecker.manualResult(new JSONObject(),installed).optString("status").equals("current"))throw new AssertionError("Manual result mapping failed");
+                String pending=js("(()=>{auditSetup('ru','settings');window.qaCallBefore=call;window.qaUpdateCalls=0;call=(m,...args)=>m==='checkRelease'?(++window.qaUpdateCalls,new Promise(resolve=>window.qaResolveUpdate=resolve)):window.qaCallBefore(m,...args);checkUpdates();checkUpdates();let q=$('[data-act=check-update]');return q.disabled&&q.getAttribute('aria-busy')==='true'&&window.qaUpdateCalls===1})()");
+                if(!"true".equals(pending))throw new AssertionError("Manual busy/deduplication failed");
+                js("window.qaResolveUpdate({status:'current',version:"+JSONObject.quote(installed)+"});true");Thread.sleep(120);
+                String current=js("(()=>{if(checkingRelease||$('[data-act=check-update]').disabled||!$('#update-check-status .update-current')||manualReleaseResult.status!=='current')return false;checkUpdates();window.qaResolveUpdate({status:'error'});return true})()");
+                if(!"true".equals(current))throw new AssertionError("Manual current status failed");
+                Thread.sleep(120);
+                String offline=js("(()=>{if(checkingRelease||!$('#update-check-status .update-error')||$('#update-check-status .update-current'))return false;checkUpdates();window.qaResolveUpdate({status:'available',version:'0.1.98',releaseUrl:'https://github.com/sirdimitry/terroir/releases/tag/v0.1.98'});return true})()");
+                if(!"true".equals(offline))throw new AssertionError("Manual offline status failed");
+                Thread.sleep(120);
+                String available=js("(()=>{let ok=!checkingRelease&&!!$('#update-check-status [data-act=manual-release-open]')&&!!$('#update-banner')&&manualReleaseURL(manualReleaseResult)==='https://github.com/sirdimitry/terroir/releases/tag/v0.1.98'&&window.qaUpdateCalls===3;call=window.qaCallBefore;manualReleaseResult=null;actionFeedback('check-update');window.nativeReleaseAvailable({});paintUpdateCheck();return ok})()");
+                if(!"true".equals(available))throw new AssertionError("Manual available/status/banner failed");
+                Log.i("TerroirUIQA","MANUAL UPDATE force, single active request, current/offline/available, trusted link and banner PASS");
                 String v="0.1.99",tag="v"+v,page=ReleaseChecker.RELEASES+"/tag/"+tag,filename="Terroir-"+v+".apk";
                 JSONObject asset=new JSONObject().put("name",filename).put("size",123).put("state","uploaded").put("browser_download_url",ReleaseChecker.RELEASES+"/download/"+tag+"/"+filename);
                 JSONObject rel=new JSONObject().put("tag_name",tag).put("draft",false).put("prerelease",false).put("html_url",page).put("assets",new JSONArray().put(asset));
                 if(!ReleaseChecker.parse(rel,"0.1.16").optString("version").equals(v)||ReleaseChecker.parse(rel,v).length()!=0||!ReleaseChecker.newer("0.1.9","v0.1.10")||ReleaseChecker.newer("0.2.0","v0.1.99")||ReleaseChecker.newer("0.1.16","v0.1.17-beta"))throw new AssertionError("Version compare failed");
+                if(!ReleaseChecker.manualResult(ReleaseChecker.apiResult(rel,"0.1.16"),"0.1.16").optString("status").equals("available")||!ReleaseChecker.manualResult(ReleaseChecker.apiResult(rel,v),v).optString("status").equals("current"))throw new AssertionError("Valid API result status failed");
+                asset.put("size",0);if(ReleaseChecker.apiResult(rel,"0.1.16")!=null)throw new AssertionError("Unusable new release reported current");asset.put("size",123);
                 rel.put("prerelease",true);if(ReleaseChecker.parse(rel,"0.1.16").length()!=0)throw new AssertionError("Prerelease accepted");rel.put("prerelease",false);asset.put("browser_download_url","https://example.com/evil.apk");if(ReleaseChecker.parse(rel,"0.1.16").length()!=0)throw new AssertionError("Unexpected asset URL accepted");asset.put("browser_download_url",ReleaseChecker.RELEASES+"/download/"+tag+"/"+filename);asset.put("size",0);if(ReleaseChecker.parse(rel,"0.1.16").length()!=0)throw new AssertionError("Missing APK accepted");
                 if(!ReleaseChecker.due(-1,0)||ReleaseChecker.due(500,500+ReleaseChecker.INTERVAL-1)||!ReleaseChecker.due(500,500+ReleaseChecker.INTERVAL))throw new AssertionError("Foreground interval check failed");
                 size(320,640,130);String banner=js("(()=>{let r={version:'0.1.99',releaseUrl:'https://github.com/sirdimitry/terroir/releases/tag/v0.1.99'};nativeReleaseAvailable(r);const p=document.querySelector('#update-banner');if(!p||p.getBoundingClientRect().width>innerWidth||!p.querySelector('.update-open'))return false;nativeReleaseAvailable(r);if(document.querySelectorAll('#update-banner').length!==1)return false;p.querySelector('.update-later').click();nativeReleaseAvailable(r);return !document.querySelector('#update-banner')})()");if(!"true".equals(banner))throw new AssertionError("Update banner/dismiss failed "+banner);
