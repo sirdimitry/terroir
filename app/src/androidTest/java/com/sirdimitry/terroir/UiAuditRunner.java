@@ -33,6 +33,9 @@ public class UiAuditRunner extends Instrumentation {
             try(InputStream in=getContext().getAssets().open("ui-audit.js");ByteArrayOutputStream buf=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)buf.write(b,0,n);script=buf.toString("UTF-8");}
             js(script);
             if(quick){
+                String autofill=js("(()=>{let a={source:'openfoodfacts',name:'Vino',brand:'CASTILLO DE ALBAI',barcode:'8410702019323',country:'Spain',volume:'750 ml',price:1000};let f=scanAutofill([a],'08410702019323');return !!f&&f.name==='CASTILLO DE ALBAI \u2014 Vino'&&f.brand===a.brand&&f.country==='Spain'&&f.barcode==='08410702019323'&&!f.purchasePrice&&!f.uid&&scanAutofill([a,{...a,year:'2022'},{...a,year:'2023'}],a.barcode)===null&&scanAutofill([a],'9521101530001')===null})()");
+                if(!"true".equals(autofill))throw new AssertionError("Autofill exact/conflict checks failed: "+autofill);
+                Log.i("TerroirUIQA","AUTOFILL exact GTIN, conflicting vintages, unrelated GTIN PASS");
                 size(320,640,100);
                 String interactions=js("JSON.stringify(auditInteractions())");
                 Log.i("TerroirUIQA","INTERACTIONS "+interactions);

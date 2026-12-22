@@ -106,6 +106,25 @@ function showCompletedScan(result){if(!result||!$('#scan-results'))return;let st
 function stRow(key,title){return '<div class="db-scan" id="scan-'+key+'"><div class="row between"><strong>'+e(title)+'</strong><span class="smalltext" id="scan-status-'+key+'">Ожидает</span></div><div class="row"><div class="progress scanbar"><span id="scan-bar-'+key+'" style="width:0%"></span></div><small class="scanpct" id="scan-pct-'+key+'">—</small></div></div>'}
 function scanStage(key,status,n,error=false){let el=$('#scan-status-'+key),bar=$('#scan-bar-'+key),pct=$('#scan-pct-'+key);if(!el||!bar||!pct)return;el.textContent=status;if(n===null){bar.parentElement.classList.add('indeterminate');pct.textContent='…'}else{bar.parentElement.classList.remove('indeterminate');bar.style.width=Math.max(0,n)+'%';pct.textContent=(error||n===-1)?'—':n+'%';if(error)el.classList.add('danger')}}
 function titleFromOCR(t){return String(t||'').split(/\r?\n/).map(x=>x.trim()).filter(x=>x.length>=3&&!/^\d|^\s*(alc|vol|volume|крепость|объем|объём|ml|мл)|штрихкод|https?:|\d{2,}\s?%/i.test(x)).slice(0,2).join(' ').slice(0,130)}
+// A GTIN is product evidence, not proof of a particular vintage or price.
+function scanAutofill(records,gtin){
+ const normCode=v=>{let c=String(v||'').trim();return /^\d{8,14}$/.test(c)?c.padStart(14,'0'):''};
+ const norm=v=>String(v||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ const target=normCode(gtin);if(!target)return null;
+ const rank={roskachestvo:0,lenta:1,openfoodfacts:2,xwines:3,lwin:4,winesensed:5};
+ const exacts=records.filter(x=>normCode(x.barcode)===target&&String(x.name||'').trim()).sort((a,b)=>(rank[a.source]??9)-(rank[b.source]??9));
+ if(!exacts.length)return null;
+ // Do not collapse different wines, years, or pack sizes on the same retail code.
+ const generic=v=>/^(wine|vino|vin|вино|we[in]{2})$/i.test(String(v||'').trim());
+ for(const field of ['year','volume','brand','name']){let values=new Set(exacts.map(x=>field==='name'&&generic(x.name)?'':norm(x[field])).filter(Boolean));if(values.size>1)return null;}
+ const f={...exacts[0],barcode:gtin};
+ for(let k of ['name','brand','grapes','country','region','year','volume','kind','sweetness','acidity','body','abv','photo','description','pairing']){
+  const vals=exacts.map(x=>x[k]).filter(v=>v!=null&&String(v).trim()&&!(k==='name'&&generic(v)));
+  if(k==='name'&&generic(f.name)&&vals.length)f.name=vals[0];else if(!f[k]&&vals.length&&new Set(vals.map(norm)).size===1)f[k]=vals[0];
+ }
+ if(generic(f.name)&&f.brand)f.name=f.brand+' — '+f.name;
+ delete f.uid;delete f.myRating;delete f.purchasePrice;delete f.notes;return f;
+}
 async function scanLookup(code){
  let q=code?$('#barcode').value.trim():$('#scanQuery').value.trim();if(!q){toast('Укажи название или штрихкод');return}
  if(code){let gtin=b.normalizeCode(q);if(!gtin){toast('Не найден корректный GTIN в коде. Проверь цифры или используй название.');return}q=gtin;$('#barcode').value=q;scanData.codeType='';$('#scan-code-notice')?.remove();}
@@ -136,7 +155,7 @@ async function scanLookup(code){
  if(tab!=='scan'||run!==scanRun)return;
  let used=new Set();all=all.filter(x=>{let key=x.source+':'+x.id;if(used.has(key))return false;used.add(key);return true});
  $('#scan-summary').innerHTML='<strong>Совпадений в источниках: '+(all.some(x=>counts[x.source]>=100)?'не менее ':'')+all.length+'</strong><br><span class="smalltext">Баз с результатом: '+found+' из '+steps.length+(failed?' · Недоступны: '+failed:'')+(skipped?' · Требуется название: '+skipped:'')+'. Проверь название, год и объём.</span>';
- $('#scan-found').innerHTML=all.length?listHTML(all):'<p>Совпадений нет. Можно добавить бутылку вручную.</p>';scanSnapshot={steps,states,summary:$('#scan-summary').innerHTML,items:all.slice()}
+ $('#scan-found').innerHTML=all.length?listHTML(all):'<p>Совпадений нет. Можно добавить бутылку вручную.</p>';scanSnapshot={steps,states,summary:$('#scan-summary').innerHTML,items:all.slice()};if(code){const draft=scanAutofill(all,q);if(draft)makeForm(draft)}
 }
 
 function renderSearch(){show(btn('← Назад','back','','quiet')+headline('Справочники')+'<input id="searchq" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="product-suggest-searchq" placeholder="Название или штрихкод" value="'+e(searchQuery)+'"><div id="product-suggest-searchq" class="taste-suggest product-suggest" role="listbox" hidden></div><div style="margin-top:8px">'+btn('Сверить','search-all','','primary')+'</div><div id="all-results"></div>');if(searchResult&&searchResult.query===searchQuery)$('#all-results').innerHTML=searchResult.items.length?listHTML(searchResult.items):'<p>Нет совпадений.</p>'}
