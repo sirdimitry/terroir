@@ -4,7 +4,7 @@
 
 ## Why TERROIR?
 
-<p><img align="left" src="docs/branding/terroir-initial-2line.png" width="54" height="44" alt="T"><strong>erroir</strong> is a French wine term for the character of a wine and the place it comes from. Soil, climate, terrain, the natural environment and local winemaking traditions all contribute to that character. It is not simply a geographical label or a grape variety. <a href="https://www.oiv.int/index.php/node/3362">OIV definition</a>.</p>
+<p><img align="left" src="docs/branding/terroir-initial-balanced.png" width="54" height="47" alt="T"><strong>erroir</strong> is a French wine term for the character of a wine and the place it comes from. Soil, climate, terrain, the natural environment and local winemaking traditions all contribute to that character. It is not simply a geographical label or a grape variety. <a href="https://www.oiv.int/index.php/node/3362">OIV definition</a>.</p>
 
 We considered a few names at the beginning:
 
