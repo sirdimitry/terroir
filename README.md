@@ -35,6 +35,17 @@
 - Распознавание надписей на этикетке на устройстве, чтение штрихкодов и поиск по справочникам. Таких сканеров полно, поэтому это скорее приятная дополнительная функция, чем повод объявлять революцию в виноделии.
 - Пять языков интерфейса: русский, английский, французский, испанский и итальянский. Никаких обязательных аккаунтов и собственного сервера.
 
+## Скриншоты
+
+<p align="center">
+  <a href="docs/screenshots/shelf.jpg"><img src="docs/screenshots/shelf.jpg" width="23%" alt="Моя полка"></a>
+  <a href="docs/screenshots/catalog.jpg"><img src="docs/screenshots/catalog.jpg" width="23%" alt="Каталог Ленты"></a>
+  <a href="docs/screenshots/selection.jpg"><img src="docs/screenshots/selection.jpg" width="23%" alt="Подбор вина"></a>
+  <a href="docs/screenshots/scanner.jpg"><img src="docs/screenshots/scanner.jpg" width="23%" alt="Сканер"></a>
+</p>
+
+<p align="center"><sub>Моя полка · Каталог · Подбор · Сканер. Нажмите на скриншот для просмотра в полном размере.</sub></p>
+
 ## Установить
 
 1. Открыть [Releases](https://github.com/sirdimitry/terroir/releases/latest) и скачать `Terroir-0.1.11.apk`.

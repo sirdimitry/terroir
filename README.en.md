@@ -30,6 +30,17 @@ Choose a grape, style, sweetness, body, acidity, origin, producer or budget. TER
 - Local multilingual label OCR and barcode scanning. There are plenty of label scanners already, so this is a useful extra, not a revolution.
 - Russian, English, French, Spanish and Italian UI; no account or dedicated server.
 
+## Screenshots
+
+<p align="center">
+  <a href="docs/screenshots/shelf.jpg"><img src="docs/screenshots/shelf.jpg" width="23%" alt="My shelf"></a>
+  <a href="docs/screenshots/catalog.jpg"><img src="docs/screenshots/catalog.jpg" width="23%" alt="Lenta catalogue"></a>
+  <a href="docs/screenshots/selection.jpg"><img src="docs/screenshots/selection.jpg" width="23%" alt="Wine selection"></a>
+  <a href="docs/screenshots/scanner.jpg"><img src="docs/screenshots/scanner.jpg" width="23%" alt="Label scanner"></a>
+</p>
+
+<p align="center"><sub>My shelf · Catalogue · Selection · Scanner. Select a screenshot to view it at full size.</sub></p>
+
 Download and install the signed APK from [Releases](https://github.com/sirdimitry/terroir/releases/latest). Choose a city and store under Catalogue; the first store catalogue download needs internet. Tested on Galaxy S25 Ultra and an emulator; other physical devices still need testing. Independent experimental project, not affiliated with any retailer or data provider. Prices and stock can change.
 
 See [data sources and licences](DATA-LICENSES.md): X-Wines CC0, LWIN CC BY 4.0, Open Food Facts ODbL, Roskachestvo public API terms, WineSensed CC BY-NC-ND (optional online-only lookup), and Lenta on-device catalogue cache (no redistribution licence asserted). The app is separate from the data licences. Third-party components: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
