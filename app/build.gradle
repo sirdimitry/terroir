@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'com.sirdimitry.terroir'
+ compileSdk 36
+ defaultConfig { applicationId 'com.sirdimitry.terroir'; minSdk 26; targetSdk 34; versionCode 10; versionName '0.1.9' }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+ packaging { jniLibs { useLegacyPackaging = true } }
+}
+dependencies {
+ // Local developer cache is optional; a clean checkout resolves the upstream artifacts.
+ implementation(file('libs/zxing-3.5.4.jar').exists() ? files('libs/zxing-3.5.4.jar') : 'com.google.zxing:core:3.5.4')
+ implementation(file('libs/Tesseract4Android-4.9.0.aar').exists() ? files('libs/Tesseract4Android-4.9.0.aar') : 'cz.adaptech.tesseract4android:tesseract4android:4.9.0')
+}
+

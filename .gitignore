@@ -1,0 +1,24 @@
+# Local build / signing
+.gradle/
+**/build/
+local.properties
+*.jks
+*.keystore
+*.p12
+*.dpapi
+*.apk
+*.idsig
+*.env
+.env*
+# Private caches, raw source downloads and QA screenshots
+sources/
+qa-*.png
+app/src/main/assets/Lenta-stores.json
+app/src/main/assets/*WineSensed*.zip
+app/src/main/assets/*-private.*
+app/libs/*.aar
+app/libs/*.jar
+# IDE
+.idea/
+*.iml
+.DS_Store
