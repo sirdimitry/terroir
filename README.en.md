@@ -45,7 +45,7 @@ Download and install the signed APK from [Releases](https://github.com/sirdimitr
 
 See [data sources and licences](DATA-LICENSES.md): X-Wines CC0, LWIN CC BY 4.0, Open Food Facts ODbL, Roskachestvo public API terms, WineSensed CC BY-NC-ND (optional online-only lookup), and Lenta on-device catalogue cache (no redistribution licence asserted). The app is separate from the data licences. Third-party components: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-Build using JDK 17+ (JDK 21 tested), Android SDK 36 and `./gradlew :app:assembleDebug`. No signing keys are stored in the repository. Shelf, photos and notes stay on the device; external text/barcode lookup sends the query, not your personal shelf or label image.
+Build using JDK 17+ (JDK 21 tested), Android SDK 36 and `./gradlew :app:assembleDebug`. No signing keys are stored in the repository. Shelf, photos and notes stay on the device; external text/barcode lookup sends the query, not your personal shelf or label image. Made for my beloved wife. :)))
 
 Author: [sirdimitry](https://github.com/sirdimitry).
 
