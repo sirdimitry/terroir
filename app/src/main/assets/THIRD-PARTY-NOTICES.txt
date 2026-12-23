@@ -10,3 +10,9 @@
 The repository owner has not chosen an additional blanket licence for the application-specific source code. Third-party licence texts and obligations remain in force.
 
 - GitHub mark from Primer Octicons (MIT): https://github.com/primer/octicons; original icon used to identify the linked GitHub profile. GitHub trademarks remain with GitHub.
+
+- ONNX Runtime Android 1.32.0 (Microsoft, MIT): https://github.com/microsoft/onnxruntime/tree/v1.32.0. Full license and upstream third-party notices included.
+- Meta PE-Core-B16-224 vision INT8 model (Apache-2.0): https://huggingface.co/facebook/PE-Core-B16-224 ; pinned ONNX export https://huggingface.co/onnx-community/PE-Core-B16-224-ONNX/tree/7668f1df203c393f95310563ff999bfc8fd627b4 . Quantized vision export only, SHA256 a3bffe0c7074fe0f37ae3fe9182b41f18fade137e060f6f21c93fbfaac01fc99. No text model. Original user images stay local. Model loaded solely for visual candidate retrieval, no independent guarantee of product identity or vintage.
+
+
+- PP-OCRv5 mobile detector and Latin/East Slavic recognizers (PaddlePaddle, Apache-2.0), https://github.com/PaddlePaddle/PaddleOCR and https://www.paddleocr.ai/main/en/version3.x/algorithm/PP-OCRv5/PP-OCRv5_multi_languages.html. Verified ONNX exports from RapidOCR's official pinned model registry: https://github.com/RapidAI/RapidOCR/blob/main/python/MODEL_LICENSES.md . Model registry SHA256 pinned in build.gradle; character dictionaries extracted unchanged from embedded ONNX metadata. Android detector postprocessing is an independent bounded implementation; Tesseract fallback remains available.

@@ -8,8 +8,8 @@ import org.json.*;
 import java.util.concurrent.*;
 import java.io.*;
 public class UiAuditRunner extends Instrumentation {
-    MainActivity a; boolean quick,market,releaseLive;
-    @Override public void onCreate(Bundle b){super.onCreate(b);quick="true".equals(b.getString("quick"));market="true".equals(b.getString("market"));releaseLive="true".equals(b.getString("releaseLive"));start();}
+    MainActivity a; boolean quick,market,releaseLive,visual,sourceLive;
+    @Override public void onCreate(Bundle b){super.onCreate(b);quick="true".equals(b.getString("quick"));market="true".equals(b.getString("market"));releaseLive="true".equals(b.getString("releaseLive"));visual="true".equals(b.getString("visual"));sourceLive="true".equals(b.getString("sourceLive"));start();}
     String js(String script)throws Exception{
         CountDownLatch latch=new CountDownLatch(1);
         String[] result={null};
@@ -32,6 +32,19 @@ public class UiAuditRunner extends Instrumentation {
             String script;
             try(InputStream in=getContext().getAssets().open("ui-audit.js");ByteArrayOutputStream buf=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)buf.write(b,0,n);script=buf.toString("UTF-8");}
             js(script);
+            if(sourceLive){
+                JSONObject state=MainActivity.db.status();
+                for(String source:new String[]{"lenta","roskachestvo","xwines","lwin","openfoodfacts"}){
+                    JSONArray hits=MainActivity.db.list(source,"Barefoot Merlot",10);
+                    Log.i("TerroirSourceQA",source+" count="+state.optJSONObject(source)+" manual query matches="+hits.length());
+                }
+                js("makeForm({name:'Espumante Moscatel',brand:'Casa Perini',year:'2013',fieldSources:{year:'manual'}});checkVintages();true");
+                for(int n=0;n<150;n++){if("true".equals(js("!!pendingForm._vintageDone&&!pendingForm._vintageBusy")))break;Thread.sleep(500);}
+                String actual=js("JSON.stringify({done:!!pendingForm._vintageDone,manualYear:pendingForm.year,partial:!!pendingForm._vintagePartial,failed:pendingForm._vintageFailed||[],options:(pendingForm._vintageOptions||[]).length})");
+                JSONObject verified=new JSONObject((String)new JSONTokener(actual).nextValue());
+                Log.i("TerroirSourceQA",actual);if(!verified.optBoolean("done")||!"2013".equals(verified.optString("manualYear"))||verified.optInt("options")<2)throw new AssertionError("Live manual catalogue lookup lost user vintage or candidate years");out.putString("stream","SOURCE MANUAL QA "+actual);finish(Activity.RESULT_OK,out);return;
+            }
+            if(visual){VisualAudit.run(this,a);out.putString("stream","VISUAL QA PASS");finish(Activity.RESULT_OK,out);return;}
             if(releaseLive){
                 String expected=getTargetContext().getPackageManager().getPackageInfo(getTargetContext().getPackageName(),0).versionName;
                 String[] parts=expected.split("[.]");
@@ -155,7 +168,7 @@ public class UiAuditRunner extends Instrumentation {
             int total=0,errors=0;
             int[][] sizes={{320,640,100},{375,700,100},{430,820,100},{700,420,100},{320,640,130},{430,820,150}};
             String[] langs={"ru","en","fr","es","it"};
-            String[] views={"shelf","catalog","stores","taste","taste-results","scan","scan-results","search","detail","local-detail","form","add","settings","language","barcode-help","rating-help","suggestions"};
+            String[] views={"shelf","catalog","stores","taste","taste-results","scan","scan-results","visual-results","manual-conflict","vintage-choices","search","detail","local-detail","form","add","settings","language","barcode-help","rating-help","suggestions"};
             for(int[] s:sizes){size(s[0],s[1],s[2]);for(String lang:langs){for(String view:views){
                 if(!"true".equals(js("auditSetup("+JSONObject.quote(lang)+","+JSONObject.quote(view)+")")))throw new RuntimeException("UI setup failed "+view+" "+lang);
                 Thread.sleep(55);

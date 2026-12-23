@@ -50,3 +50,9 @@ Build using JDK 17+ (JDK 21 tested), Android SDK 36 and `./gradlew :app:assemble
 Author: [sirdimitry](https://github.com/sirdimitry).
 
 P.S. The interface already speaks five languages: Russian, English, French, Spanish and Italian. Who knows? After Lenta, perhaps I’ll take on the global market. :)
+
+### On-device label search
+
+Local PE-Core and PP-OCRv5 models suggest possible catalogue matches without sending your photographs to a server. You confirm the wine and vintage; Terroir asks before retaining a manual value that differs materially from reference data. The visual index is built incrementally and explicitly reports incomplete coverage. Barcode and manual entry remain available.
+
+[Version 0.1.23 details](docs/RELEASE-023.md).

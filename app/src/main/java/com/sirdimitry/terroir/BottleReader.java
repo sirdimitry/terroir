@@ -115,6 +115,13 @@ final class BottleReader {
     static void remember(Map<String,String[]> out,String code,String format){
         String key=String.format(Locale.ROOT,"%14s",code).replace(' ','0');String[] prior=out.get(key);if(prior==null)out.put(key,new String[]{code,format});else if(!Arrays.asList(prior[1].split(" / ")).contains(format))prior[1]+=" / "+format;
     }
+    static String contextVintage(String text){
+        if(text==null)return "";
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:vintage|mill[eé]sime|annata|a[ñn]ada|harvest year|год урожая винограда|год урожая|урожай винограда|урожай)\\s*[:\\-]?\\s*((?:19|20)\\d{2})",java.util.regex.Pattern.CASE_INSENSITIVE|java.util.regex.Pattern.UNICODE_CASE).matcher(text);
+        java.util.Set<String> y=new java.util.HashSet<>();int max=java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+        while(m.find()){String x=m.group(1);if(Integer.parseInt(x)<=max)y.add(x);}
+        return y.size()==1?y.iterator().next():"";
+    }
     static String safeLabelQuery(String text){
         if(text==null)return "";
         ArrayList<String> lines=new ArrayList<>();

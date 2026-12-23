@@ -22,3 +22,4 @@ app/libs/*.jar
 .idea/
 *.iml
 .DS_Store
+*.hprof

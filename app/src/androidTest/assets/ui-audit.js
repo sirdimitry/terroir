@@ -5,13 +5,16 @@ const fixtureStores=[{id:'9988',cityName:'Санкт-Петербург',address
 function auditSetup(lang,view){
   document.querySelectorAll('#overlay').forEach(x=>x.remove()); document.body.classList.remove('ime-open','sheet-open');document.body.classList.add('reduced');
   rootPages={};activeRoot=roots.includes(view)?view:'shelf';lastShown='';catalogState=null;catalogInFlight=null;storeQuery=null;scanConflicts=[];prefs.lang=lang;prefs.reduced=true;prefs.store='9988';prefs.address=fixtureStores[0].cityName+' · '+fixtureStores[0].address;
-  shelf=[fixtureLocal,fixtureRef];current=fixtureRef;pendingForm=fixtureLocal;history=[];tasteResultState=null;scanSnapshot=null;searchResult=null;
+  shelf=[fixtureLocal,fixtureRef];current=fixtureRef;pendingForm=fixtureLocal;history=[];tasteResultState=null;scanSnapshot=null;visualSnapshot=null;searchResult=null;
   stats={lenta:{count:345,updated:Date.now(),note:'магазин 9988'}};
   for(let [key] of databases) stats[key]={count:123456,updated:Date.now(),bytes:123456789};
   call=(method,...args)=>Promise.resolve(method==='status'?stats:method==='storesLive'?fixtureStores:method==='suggestProducts'?[fixtureWine,fixtureRef]:[fixtureWine,fixtureRef]);
   switch(view){
     case 'taste-results':tab='taste';tasteResultState={mode:'closest',shop:'9988',items:[fixtureWine,fixtureRef]};tasteRefsOpen=true;renderTaste();break;
     case 'scan-results':tab='scan';renderScan();document.querySelector('#scan-results').innerHTML='<div class="rule"></div><h3>Поиск по базам</h3>'+databases.map(([k,n])=>stRow(k,n)).join('')+'<div class="notice">Совпадений в источниках: 123456</div>'+listHTML([fixtureWine,fixtureRef]);for(let [k] of databases)scanStage(k,'Найдено: 100+',100);break;
+    case 'visual-results':tab='scan';visualSnapshot={items:[fixtureWine,fixtureRef],indexed:12,considered:345,partial:true,busy:false};renderScan();break;
+    case 'manual-conflict':tab='form';pendingForm={...fixtureLocal,year:'2013',fieldSources:{year:'manual'}};recordEvidence(pendingForm,'year','2020','lenta');renderForm();showManualConflicts(pendingForm,manualConflicts(pendingForm));break;
+    case 'vintage-choices':tab='form';pendingForm={...fixtureLocal,_vintageOptions:[{year:'2013',sources:['LWIN','X-Wines']},{year:'2020',sources:['WineSensed','Open Food Facts']}],_vintageDone:true,_vintagePartial:true};renderForm();break;
     case 'local-detail':tab='detail';current=fixtureLocal;renderDetail();break;
     case 'language':tab='settings';renderSettings();openLanguages();break;
     case 'barcode-help':tab='scan';renderScan();barcodeHelp();break;

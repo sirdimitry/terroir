@@ -2,13 +2,76 @@ plugins { id 'com.android.application' }
 android {
  namespace 'com.sirdimitry.terroir'
  compileSdk 36
- defaultConfig { applicationId 'com.sirdimitry.terroir'; minSdk 26; targetSdk 34; versionCode 23; versionName '0.1.22'; testInstrumentationRunner 'com.sirdimitry.terroir.UiAuditRunner' }
+ defaultConfig { applicationId 'com.sirdimitry.terroir'; minSdk 26; targetSdk 34; versionCode 24; versionName '0.1.23'; testInstrumentationRunner 'com.sirdimitry.terroir.UiAuditRunner' }
  buildTypes { debug { applicationIdSuffix '.qa' } }
  compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
  packaging { jniLibs { useLegacyPackaging = true } }
+ sourceSets { main { assets.srcDir(layout.buildDirectory.dir('generated/visualAssets')) } }
 }
 dependencies {
+ implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
  // Local developer cache is optional; a clean checkout resolves the upstream artifacts.
  implementation(file('libs/zxing-3.5.4.jar').exists() ? files('libs/zxing-3.5.4.jar') : 'com.google.zxing:core:3.5.4')
  implementation(file('libs/Tesseract4Android-4.9.0.aar').exists() ? files('libs/Tesseract4Android-4.9.0.aar') : 'cz.adaptech.tesseract4android:tesseract4android:4.9.0')
 }
+
+
+// Pinned official vision-only INT8 model. No binary model committed to Git.
+def visualModelSha = 'a3bffe0c7074fe0f37ae3fe9182b41f18fade137e060f6f21c93fbfaac01fc99'
+def visualModelUrl = 'https://huggingface.co/onnx-community/PE-Core-B16-224-ONNX/resolve/7668f1df203c393f95310563ff999bfc8fd627b4/onnx/vision_model_int8.onnx'
+def visualOut = layout.buildDirectory.file('generated/visualAssets/pe-core-b16-224-int8.onnx')
+def hashModel = { File f ->
+  def d = java.security.MessageDigest.getInstance('SHA-256')
+  f.withInputStream { input -> byte[] buf = new byte[65536]; int n; while ((n=input.read(buf))!=-1) d.update(buf,0,n) }
+  d.digest().encodeHex().toString()
+}
+tasks.register('prepareVisualModel') {
+ outputs.file(visualOut)
+ doLast {
+   File out=visualOut.get().asFile
+   if(out.isFile() && out.length()==94459894L && hashModel(out)==visualModelSha) return
+   out.parentFile.mkdirs()
+   File tmp=new File(out.parentFile,out.name+'.part')
+   try {
+     def local=providers.gradleProperty('visualModelFile').orNull
+     if(local) { tmp.bytes=file(local).bytes }
+     else {
+       def conn=new URI(visualModelUrl).toURL().openConnection()
+       conn.connectTimeout=15000;conn.readTimeout=60000
+       conn.inputStream.withCloseable { input -> tmp.withOutputStream { output -> output << input } }
+     }
+     if(tmp.length()!=94459894L || hashModel(tmp)!=visualModelSha) throw new GradleException('PE-Core model integrity mismatch')
+     java.nio.file.Files.move(tmp.toPath(),out.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+   } finally { tmp.delete() }
+ }
+}
+tasks.named('preBuild').configure { dependsOn tasks.named('prepareVisualModel') }
+
+def ocrSpecs = [
+ ['ch_PP-OCRv5_det_mobile.onnx','det',4819576L,'4d97c44a20d30a81aad087d6a396b08f786c4635742afc391f6621f5c6ae78ae'],
+ ['latin_PP-OCRv5_rec_mobile.onnx','rec',7904513L,'b20bd37c168a570f583afbc8cd7925603890efbcdc000a59e22c269d160b5f5a'],
+ ['eslav_PP-OCRv5_rec_mobile.onnx','rec',7911802L,'08705d6721849b1347d26187f15a5e362c431963a2a62bfff4feac578c489aab']
+]
+tasks.register('prepareOcrModels') {
+ def dir=layout.buildDirectory.dir('generated/visualAssets')
+ outputs.files(ocrSpecs.collect{ spec -> dir.map { it.file(spec[0]) } })
+ doLast {
+   ocrSpecs.each { spec ->
+     File out=dir.get().file(spec[0]).asFile
+     if(out.isFile() && out.length()==spec[2] && hashModel(out)==spec[3])return
+     out.parentFile.mkdirs();File tmp=new File(out.parentFile,out.name+'.part')
+     try {
+       def local=providers.gradleProperty('ocrModelDir').orNull
+       if(local) java.nio.file.Files.copy(new File(local,spec[0]).toPath(),tmp.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+       else {
+         def conn=new URI('https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/'+spec[1]+'/'+spec[0]).toURL().openConnection()
+         conn.connectTimeout=15000;conn.readTimeout=60000
+         conn.inputStream.withCloseable { input -> tmp.withOutputStream { output -> output << input } }
+       }
+       if(tmp.length()!=spec[2] || hashModel(tmp)!=spec[3])throw new GradleException('PP-OCRv5 model integrity mismatch')
+       java.nio.file.Files.move(tmp.toPath(),out.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+     } finally{tmp.delete()}
+   }
+ }
+}
+tasks.named('preBuild').configure { dependsOn tasks.named('prepareOcrModels') }
