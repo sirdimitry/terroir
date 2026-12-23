@@ -94,7 +94,7 @@ async function syncShelfPrices(){
   for(const q of [...new Set(queries)].slice(0,3)){try{if(!cache.has(q))cache.set(q,await call('search','lenta',q,100));rows.push(...cache.get(q));if(rows.some(x=>confirmedLenta(entry,x)))break;}catch(_){shelfPriceAttempt.delete(signature);break}}
   let row=shelf.find(x=>x.uid===uid);if(!row||row.name!==entry.name||row.year!==entry.year||row.barcode!==entry.barcode||String(prefs.store)!==store)continue;
   const matches=[...new Map(rows.filter(x=>confirmedLenta(row,x)).map(x=>[x.id,x])).values()];
-  if(matches.length===1){const before=JSON.stringify(row.linked||{});linkLenta(row,matches[0]);if(before!==JSON.stringify(row.linked))changed=true;}
+  if(matches.length===1){const before=JSON.stringify([row.linked||{},row.catalogPhoto||'']);linkLenta(row,matches[0]);if(before!==JSON.stringify([row.linked,row.catalogPhoto||'']))changed=true;}
   else if(row.linked&&String(row.linked.shop)===store&&row.linked.price){row.linked.price='';changed=true;}
  }
  if(changed){save();if(tab==='shelf')renderShelf();else if(tab==='detail'&&current?.uid){current=shelf.find(x=>x.uid===current.uid)||current;renderDetail()}}
@@ -105,12 +105,35 @@ function priceHTML(o){let price=shelfPrice(o);return '<span class="price">'+(pri
 
 const shelfArtAttempts=new Set();
 function artKey(x){return [x.barcode||'',x.catalogPhoto||x.photo||'',x.year||'',x.volume||'',labelPhotoFor(x)||'',x.linked?.id||x.id||''].join('|')}
+// A catalogue's selected packshot is authoritative, even before background removal.
+function exactLentaPhoto(url,sku){
+ try{let u=new URL(String(url||''));return /^\d+$/.test(String(sku||''))&&u.protocol==='https:'&&u.hostname==='cdn.api.lenta.com'&&!u.username&&!u.password&&u.pathname.includes('/photo/'+sku+'/')?u.href:''}catch(_){return ''}
+}
+function shelfCataloguePhotos(x){
+ let sku=String(x.source==='lenta'?x.id||x.linked?.id||'':x.linked?.id||'');
+ if(!/^\d+$/.test(sku)||x.year&&x.linked?.year&&String(x.year)!==String(x.linked.year))return [];
+ const remote=exactLentaPhoto(x.catalogPhoto,sku)||exactLentaPhoto(x.photo,sku),local=u=>/^https:\/\/terroir\.local\/photo\/[a-f0-9-]+\.jpg$/i.test(u||'');
+ let cached=x.catalogPackshotKey===artKey(x)&&local(x.catalogPackshot)?x.catalogPackshot:'';
+ let own=x.source==='lenta'&&x.photoRole!=='front'&&local(x.photo)?x.photo:'';
+ return [...new Set([cached,own,remote].filter(Boolean))];
+}
+function shelfPackshotLoaded(img){
+ const parent=img.parentElement;if(!parent)return;img.dataset.ready='true';
+ parent.classList.add('packshot-ready');if(img.classList.contains('cutout'))parent.classList.add('cutout-ready');
+}
+function shelfPackshotFailed(img){
+ const p=img.parentElement;if(!p)return;
+ if(img.dataset.next){const next=JSON.parse(img.dataset.next);if(next.length){img.src=next.shift();img.dataset.next=JSON.stringify(next);return}}
+ const cut=img.classList.contains('cutout');img.remove();if(cut)p.classList.remove('cutout-ready');
+ if(!p.querySelector('.shelf-packshot[data-ready="true"]'))p.classList.remove('packshot-ready');
+}
 function shelfBottleHTML(x){
  let photo=String(x.labelArtKey===artKey(x)?x.labelArt||'':'');if(!/^https:\/\/terroir\.local\/art\/[a-f0-9-]+\.png$/i.test(photo))photo='';
  const k=String(x.kind||'').toLowerCase(),glass=/(white|blanc|бел)/.test(k)?'#858750':/(rose|rosé|роз)/.test(k)?'#ae7770':'#373b35';
  const name='';const sparkling=/sparkling|champagne|igrist|\u0438\u0433\u0440\u0438\u0441\u0442/.test(k);const shape=sparkling?'M22 3h16v30c0 11 8 18 13 32l3 52c0 11-4 15-12 15H18c-8 0-12-4-12-15l3-52c5-14 13-21 13-32Z':'M23 3h14v33c0 11 7 11 11 24l2 58c0 11-2 14-9 14H19c-7 0-9-3-9-14l2-58c4-13 11-13 11-24Z';
  let result='<div class="shelf-art"><svg aria-hidden="true" viewBox="0 0 60 136"><path fill="'+glass+'" stroke="#34392c" stroke-width=".6" d="'+shape+'"/><path fill="#252a26" d="M23 3h14v30H23Z"/><path fill="#f1e4c9" d="M13 70h34v42H13Z"/><path fill="none" stroke="#fff" opacity=".21" stroke-width="3" stroke-linecap="round" d="M17 60v59"/></svg><span class="shelf-label">'+(photo?'<img loading="lazy" src="'+e(photo)+'" alt="" onerror="this.remove()">':e(name))+'</span>';
- if((x.artKey===artKey(x)||x.artKey===[x.barcode||'',x.photo||'',x.year||'',x.volume||'',labelPhotoFor(x)||'',x.linked?.id||x.id||''].join('|')||x.artKey===artKey(x).split('|').slice(0,4).join('|'))&&/^https:\/\/terroir\.local\/art\/[a-f0-9-]+\.png$/i.test(x.art||''))result+='<img class="shelf-packshot" alt="" loading="lazy" src="'+e(x.art)+'" onload="this.parentElement.classList.add(\'packshot-ready\')" onerror="this.remove()">';
+ const backups=shelfCataloguePhotos(x);if(backups.length){const source=backups.shift();result+='<img class="shelf-packshot catalog-fallback" alt="" loading="lazy" src="'+e(source)+'" data-next="'+e(JSON.stringify(backups))+'" onload="shelfPackshotLoaded(this)" onerror="shelfPackshotFailed(this)">';}
+ if((x.artKey===artKey(x)||x.artKey===[x.barcode||'',x.photo||'',x.year||'',x.volume||'',labelPhotoFor(x)||'',x.linked?.id||x.id||''].join('|')||x.artKey===artKey(x).split('|').slice(0,4).join('|'))&&/^https:\/\/terroir\.local\/art\/[a-f0-9-]+\.png$/i.test(x.art||''))result+='<img class="shelf-packshot cutout" alt="" loading="lazy" src="'+e(x.art)+'" onload="shelfPackshotLoaded(this)" onerror="shelfPackshotFailed(this)">';
  return result+'</div>';
 }
 const artInFlight=new Set();
@@ -126,12 +149,23 @@ function ensureShelfArt(visible,networkRestored=false){
   const key=artKey(row),uid=row.uid,attempt=uid+'|'+key,now=Date.now();
   if(row.art&&(row.artKey===key||row.artKey===[row.barcode||'',row.photo||'',row.year||'',row.volume||'',labelPhotoFor(row)||'',row.linked?.id||row.id||''].join('|'))||row.labelArt&&row.labelArtKey===key)continue;
   if(artInFlight.has(attempt)||jobs.some(j=>j.uid===uid&&j.photoState==='pending'&&!j.attempts&&j.photoUrl===row.photo))continue;
-  let previous=row.artRetry||{},same=previous.key===key;
+  let previous=row.artRetry?.policy==='catalog-fallback-v1'?row.artRetry:{},same=previous.key===key;
   if(!shouldRetryArt(previous,key,now,networkRestored,stats.lenta?.updated))continue;
   if(!same&&shelfArtAttempts.has(attempt)&&!networkRestored)continue;
   shelfArtAttempts.add(attempt);artInFlight.add(attempt);
-  const markFailure=(retryable,missing)=>{let x=shelf.find(x=>x.uid===uid);if(!x||artKey(x)!==key)return;let n=same?Number(previous.count||0)+1:1;x.artRetry={key,count:n,nextAt:Date.now()+Math.min(3600000,15000*Math.pow(2,Math.min(8,n-1))),final:!retryable,missing:!!missing,catalogRevision:String(stats.lenta?.updated||'')};save()};
-  call('bottleArt',JSON.stringify({...row,labelPhoto:labelPhotoFor(row)})).then(result=>{if(!result?.art&&!result?.labelArt){markFailure(result?.retryable==='true'||result?.retryable===true,result?.missing==='true');return}const x=shelf.find(x=>x.uid===uid);if(!x||artKey(x)!==key)return;if(result.art){x.art=result.art;x.artKey=key;x.artSource=result.artSource||''}if(result.labelArt){x.labelArt=result.labelArt;x.labelArtKey=key;x.artKey=key;}delete x.artRetry;save();if(tab==='shelf'){let i=shelf.indexOf(x),el=document.querySelector('.bottle[data-act="shelf-detail"][data-v="'+i+'"] .shelf-art');if(el)el.outerHTML=shelfBottleHTML(x)}}).catch(()=>markFailure(true,false)).finally(()=>artInFlight.delete(attempt));
+  const markFailure=(retryable,missing)=>{let x=shelf.find(x=>x.uid===uid);if(!x||artKey(x)!==key)return;let n=same?Number(previous.count||0)+1:1;x.artRetry={policy:'catalog-fallback-v1',key,count:n,nextAt:Date.now()+Math.min(3600000,15000*Math.pow(2,Math.min(8,n-1))),final:!retryable,missing:!!missing,catalogRevision:String(stats.lenta?.updated||'')};save()};
+  call('bottleArt',JSON.stringify({...row,labelPhoto:labelPhotoFor(row)})).then(result=>{
+   const x=shelf.find(x=>x.uid===uid);if(!x||artKey(x)!==key)return;
+   const sku=x.source==='lenta'?x.id||x.linked?.id:x.linked?.id,remote=exactLentaPhoto(result?.catalogPhoto,sku);
+   const cached=remote&&/^https:\/\/terroir\.local\/photo\/[a-f0-9-]+\.jpg$/i.test(result?.cachedCatalogPhoto||'');
+   if(!result?.art&&!result?.labelArt&&!cached){markFailure(result?.retryable==='true'||result?.retryable===true,result?.missing==='true');return}
+   if(cached){x.catalogPhoto=remote;x.catalogPackshot=result.cachedCatalogPhoto;x.catalogPackshotKey=artKey(x)}
+   const resolvedKey=artKey(x);
+   if(result.art){x.art=result.art;x.artKey=resolvedKey;x.artSource=result.artSource||''}
+   if(result.labelArt){x.labelArt=result.labelArt;x.labelArtKey=resolvedKey;x.artKey=resolvedKey}
+   if(!result.art&&!result.labelArt)x.artRetry={policy:'catalog-fallback-v1',key:resolvedKey,final:true,missing:false,nextAt:Date.now()+3600000,catalogRevision:String(stats.lenta?.updated||'')};else delete x.artRetry;
+   save();if(tab==='shelf'){let i=shelf.indexOf(x),el=document.querySelector('.bottle[data-act="shelf-detail"][data-v="'+i+'"] .shelf-art');if(el)el.outerHTML=shelfBottleHTML(x)}else if(tab==='detail'&&current?.uid===uid){current=x;renderDetail()}
+  }).catch(()=>markFailure(true,false)).finally(()=>artInFlight.delete(attempt));
  }
 }
 const legacyLabelAttempts=new Set();
@@ -479,7 +513,7 @@ function readForm(){for(let k of ['name','brand','grapes','country','region','ye
  if(k==='year')pendingForm.visualYearUnconfirmed=!v;
  }pendingForm[k]=v}}return pendingForm}
 
-function linkLenta(f,x){f.linked={id:x.id,shop:x.shop,price:x.price,seen:x.seen,name:x.name,volume:x.volume,year:x.year}}
+function linkLenta(f,x){f.linked={id:x.id,shop:x.shop,price:x.price,seen:x.seen,name:x.name,volume:x.volume,year:x.year};let image=exactLentaPhoto(x.catalogPhoto||x.photo,x.id);if(image&&!exactLentaPhoto(f.catalogPhoto,x.id))f.catalogPhoto=image}
 // Persist first: a slow image or online catalog must never block adding a bottle.
 let savingBottle=false;function commitShelfDraft(f,op,isNew){return b.commitBottle(JSON.stringify(f),op,isNew)}
 // One operation ID and UID per save attempt; the durable transaction also records unfinished work.

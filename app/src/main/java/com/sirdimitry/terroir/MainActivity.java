@@ -119,9 +119,25 @@ public class MainActivity extends Activity {
     String sku="lenta".equals(wine.optString("source"))?wine.optString("id"):linked==null?"":linked.optString("id");
     String year=wine.optString("year");
     String publicPage=wine.optString("link");if(linked!=null&&!linked.optString("link").isEmpty())publicPage=linked.optString("link");
+    // Prefer the actual image selected in the catalogue. Preserve a local original
+    // even if transparency extraction fails; never substitute unrelated vintages.
+    String localPhoto=wine.optString("photo");
+    if("lenta".equals(wine.optString("source"))&&!"front".equals(wine.optString("photoRole"))&&localPhoto.matches("https://terroir\\.local/photo/[a-f0-9-]+\\.jpg")){
+      Bitmap original=null,cut=null;try{original=loadBitmap(Uri.fromFile(new File(getFilesDir(),"photos/"+Uri.parse(localPhoto).getLastPathSegment())));cut=BottleArt.cutout(original);if(cut!=null)return WineStore.obj("art",writeArt(cut,localPhoto),"artSource",publicPage);}catch(Exception ignored){}finally{if(cut!=null)cut.recycle();if(original!=null)original.recycle();}
+    }
     // Match the exact catalogue SKU, including older shelf rows whose cached JPEG replaced the remote URL.
     if(!sku.isEmpty()){
       JSONArray urls=db.lentaImages(sku);LinkedHashMap<String,String> exact=new LinkedHashMap<>();
+      String primary=WineStore.validLentaImage(wine.optString("catalogPhoto"),sku);
+      if(primary.isEmpty())primary=WineStore.validLentaImage(wine.optString("photo"),sku);
+      if(primary.isEmpty())primary=urls.optString(0);
+      if(!primary.isEmpty())try{
+        JSONObject cached=cacheCataloguePhoto(primary);
+        JSONObject result=WineStore.obj("catalogPhoto",primary,"cachedCatalogPhoto",cached.optString("photo"));
+        if(!cached.optString("art").isEmpty()){result.put("art",cached.optString("art"));result.put("artSource",publicPage);}
+        return result;
+      }catch(Exception ignored){/* existing alternative SKU/GTIN path below */}
+
       for(int i=0;i<urls.length();i++){String u=urls.optString(i);if(!u.isEmpty())exact.put(u,publicPage);}
       for(String key:Arrays.asList("catalogPhoto","photo")){String u=WineStore.validLentaImage(wine.optString(key),sku);if(!u.isEmpty()){exact.putIfAbsent(WineStore.largeLentaImage(u,sku),publicPage);exact.putIfAbsent(u,publicPage);}}
       exact.putAll(sources);sources=exact;

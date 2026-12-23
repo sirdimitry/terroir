@@ -101,6 +101,29 @@ public class UiAuditRunner extends Instrumentation {
                     android.content.ContentValues meta2=new android.content.ContentValues();meta2.put("id",product[0]);meta2.put("urls",new JSONArray().put(product[2]).toString());local.insertWithOnConflict("lenta_images",null,meta2,android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE);
                     try{JSONObject result=a.resolveArt(new JSONObject().put("source","lenta").put("id",product[0]).put("photo","https://terroir.local/photo/00000000-0000-0000-0000-000000000000.jpg"));if(!expectedArt.equals(result.optString("art")))throw new AssertionError("Exact SKU art recovery without EAN or good cached photo "+product[0]);Log.i("TerroirUIQA","Actual catalogue SKU "+product[0]+" offline art recovery PASS");}finally{if(before==null)local.delete("lenta_images","id=?",new String[]{product[0]});else{meta2.put("urls",before);local.insertWithOnConflict("lenta_images",null,meta2,android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE);}}
                 }catch(FileNotFoundException optional){}
+                // Reproduce the user's shelf symptom: the correct catalogue photo exists,
+                // but the separate transparent art is absent or unreadable.
+                String catalogUrl="https://cdn.api.lenta.com/resample/webp/900x900/photo/630980/b8ad2df2-ede1-47eb-a00d-ad417f164c78.png";
+                android.graphics.Bitmap fixture=null;try(InputStream raw=getContext().getAssets().open("qa-afrikaa.webp")){fixture=android.graphics.BitmapFactory.decodeStream(raw);}catch(FileNotFoundException optional){}
+                if(fixture==null){fixture=android.graphics.Bitmap.createBitmap(240,800,android.graphics.Bitmap.Config.ARGB_8888);fixture.eraseColor(0xff75472e);}
+                File photoDir=new File(a.getFilesDir(),"photos");photoDir.mkdirs();File photoFile=new File(photoDir,"a24b24c24d24.jpg");
+                try{
+                    try(FileOutputStream file=new FileOutputStream(photoFile)){if(!fixture.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,file))throw new AssertionError("Fixture JPEG");}
+                    fixture.recycle();
+                    String row="{uid:'qa-photo',id:'630980',source:'lenta',name:'AFRIKAA PARK Pinotage',kind:'Red',photoRole:'catalog',photo:'https://terroir.local/photo/a24b24c24d24.jpg',catalogPhoto:"+JSONObject.quote(catalogUrl)+"}";
+                    String fallback=js("(()=>{auditSetup('ru','shelf');window.shelfForeground=false;let o="+row+";shelf=[o];prefs.capacity=10;renderShelf();let imgs=shelfCataloguePhotos(o);let src=$('.catalog-fallback');let wrong={...o,id:'630981',photo:'',catalogPhoto:"+JSONObject.quote(catalogUrl)+"};let front={...o,photoRole:'front'};let mismatch={...o,year:'2013',linked:{id:'630980',year:'2020'}};return imgs.length===2&&src&&src.src===o.photo&&!shelfCataloguePhotos(wrong).length&&shelfCataloguePhotos(front).length===1&&!shelfCataloguePhotos(mismatch).length})()");
+                    if(!"true".equals(fallback))throw new AssertionError("Exact catalogue source fallback "+fallback);
+                    Thread.sleep(800);
+                    String rendered=js("(()=>{let img=$('.catalog-fallback');return !!img&&img.complete&&img.naturalWidth>0&&img.parentElement.classList.contains('packshot-ready')&&getComputedStyle(img).visibility==='visible'&&getComputedStyle(img.parentElement.querySelector('svg')).visibility==='hidden'})()");
+                    if(!"true".equals(rendered))throw new AssertionError("Actual cached catalogue picture missing on shelf "+rendered);
+                    String detail=js("(()=>{current=shelf[0];tab='detail';renderDetail();return !!$('.hero .catalog-fallback')})()");
+                    if(!"true".equals(detail))throw new AssertionError("Shelf detail lost original");
+                    Thread.sleep(500);
+                    if(!"true".equals(js("!!$('.hero .catalog-fallback')&&$('.hero .catalog-fallback').naturalWidth>0")))throw new AssertionError("Detail original failed to load");
+                    String noCut=js("(()=>{let o=shelf[0];o.art='https://terroir.local/art/abcd1234.png';o.artKey=artKey(o);renderDetail();let raw=$('.hero .catalog-fallback');let cut=$('.hero .cutout');if(!raw||!cut)return false;shelfPackshotLoaded(raw);shelfPackshotFailed(cut);return raw.parentElement.classList.contains('packshot-ready')&&!raw.parentElement.classList.contains('cutout-ready')&&getComputedStyle(raw).visibility==='visible'})()");
+                    if(!"true".equals(noCut))throw new AssertionError("Broken cutout hid correct catalogue photo "+noCut);
+                    Log.i("TerroirUIQA","REAL catalogue-photo shelf and detail fallback, wrong SKU/year rejection, corrupt cutout PASS");
+                }finally{js("window.shelfForeground=true");photoFile.delete();}
                 Log.i("TerroirUIQA","SKU images ordering, unsafe/wrong SKU rejection, original URL and lookup without GTIN PASS");
                 Log.i("TerroirUIQA","BOTTLE silhouette and rectangular photo rejection PASS");
                 String label=js("(()=>{let f=backLabelFields('750 ml / 75 cl 13.5% vol Vintage 2022','8410702019323');let bad=backLabelFields('2025 30% grapes 750 ml 187 ml','');return f.volume==='750 ml'&&f.abv==='13.5'&&f.year==='2022'&&f.barcode==='8410702019323'&&!bad.volume&&!bad.abv&&!bad.year})()");if(!"true".equals(label))throw new AssertionError("Back label extraction: "+label);
