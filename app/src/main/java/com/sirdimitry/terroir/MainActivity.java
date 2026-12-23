@@ -130,7 +130,7 @@ public class MainActivity extends Activity {
       progress(req,20,"Читаю штрихкод");String[] decoded=decode(b);bar=decoded[0];codeType=decoded[1];
       if(!bar.isEmpty())codeType="PHOTO_GTIN";
       progress(req,50,"Распознаю этикетку");
-      try{text=ocr(b);String printed=BottleReader.EGAIS.equals(codeType)?"":BottleReader.printedGtin(text);if(bar.isEmpty()&&!printed.isEmpty()){progress(req,100,"Готово");return WineStore.obj("photo","","barcode",printed,"codeType","OCR_GTIN","text","");}text=BottleReader.safeLabelQuery(text);if(!BottleReader.meaningful(text))text="";}catch(Exception ex){text="";}
+      try{text=ocr(b);String printed=BottleReader.EGAIS.equals(codeType)?"":BottleReader.printedGtin(text);if(!printed.isEmpty()&&(bar.isEmpty()||!WineCodes.lentaId(printed).isEmpty())){progress(req,100,"Готово");return WineStore.obj("photo","","barcode",printed,"codeType","OCR_GTIN","text",BottleReader.safeLabelQuery(text));}text=BottleReader.safeLabelQuery(text);if(!BottleReader.meaningful(text))text="";}catch(Exception ex){text="";}
      }
      File dir=new File(getFilesDir(),"photos");dir.mkdirs();String fn=UUID.randomUUID().toString()+".jpg";
      try(OutputStream out=new FileOutputStream(new File(dir,fn))){int edge=Math.max(b.getWidth(),b.getHeight());Bitmap preview=edge>1800?Bitmap.createScaledBitmap(b,Math.max(1,b.getWidth()*1800/edge),Math.max(1,b.getHeight()*1800/edge),true):b;preview.compress(Bitmap.CompressFormat.JPEG,88,out);if(preview!=b)preview.recycle();}

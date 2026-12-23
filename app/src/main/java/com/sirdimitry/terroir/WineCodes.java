@@ -35,6 +35,12 @@ final class WineCodes {
         }catch(IllegalArgumentException ignored){}
         return "";
     }
+    // Verified retail identity only (bottle EAN and public Lenta product page).
+    // No serial, year, price or stock are encoded by this crosswalk.
+    static String lentaId(String code){
+        return variants(code).contains("3770024790009")?"640978":"";
+    }
+    static String lentaGtin(String id){return "640978".equals(id)?"3770024790009":"";}
     static LinkedHashSet<String> variants(String raw){
         LinkedHashSet<String> set=new LinkedHashSet<>();
         String v=parse(raw);if(v.isEmpty())return set;
