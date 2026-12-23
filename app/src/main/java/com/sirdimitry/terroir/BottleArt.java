@@ -12,9 +12,10 @@ final class BottleArt {
             int w=sample.getWidth(),h=sample.getHeight(),n=w*h;
             if(w<20||h<50)return null;
             int[] p=new int[n];sample.getPixels(p,0,w,0,0,w,h);
+            int transparent=0;for(int pixel:p)if((pixel>>>24)<24)transparent++;boolean alphaPackshot=transparent>n/100;
             boolean[] bg=new boolean[n];int[] queue=new int[n];int head=0,tail=0;
-            for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(x==0||x==w-1||y==0||y==h-1){int i=y*w+x;if(!bg[i]&&background(p[i])){bg[i]=true;queue[tail++]=i;}}
-            while(head<tail){int i=queue[head++],x=i%w,y=i/w;for(int j:new int[]{x>0?i-1:-1,x<w-1?i+1:-1,y>0?i-w:-1,y<h-1?i+w:-1})if(j>=0&&!bg[j]&&background(p[j])){bg[j]=true;queue[tail++]=j;}}
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(x==0||x==w-1||y==0||y==h-1){int i=y*w+x;if(!bg[i]&&(alphaPackshot?(p[i]>>>24)<24:background(p[i]))){bg[i]=true;queue[tail++]=i;}}
+            while(head<tail){int i=queue[head++],x=i%w,y=i/w;for(int j:new int[]{x>0?i-1:-1,x<w-1?i+1:-1,y>0?i-w:-1,y<h-1?i+w:-1})if(j>=0&&!bg[j]&&(alphaPackshot?(p[j]>>>24)<24:background(p[j]))){bg[j]=true;queue[tail++]=j;}}
             int l=w,r=-1,t=h,b=-1;
             for(int i=0;i<n;i++){if(bg[i]||(p[i]>>>24)<24){p[i]=0;continue;}int x=i%w,y=i/w;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}
             if(r<l||b<t)return null;

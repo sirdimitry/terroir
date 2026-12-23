@@ -9,6 +9,30 @@ final class WineStore extends SQLiteOpenHelper {
  WineStore(Context c){super(c,"terroir_sources.db",null,2);this.c=c;}
  public void onCreate(SQLiteDatabase d){StringBuilder s=new StringBuilder("CREATE TABLE entry(source TEXT NOT NULL");for(String x:COL)s.append(",").append(x).append(" TEXT");s.append(",PRIMARY KEY(source,id))");d.execSQL(s.toString());d.execSQL("CREATE INDEX entry_barcode ON entry(barcode)");d.execSQL("CREATE INDEX entry_source ON entry(source)");d.execSQL("CREATE TABLE state(source TEXT PRIMARY KEY, updated INTEGER, count INTEGER, bytes INTEGER, note TEXT)");}
  public void onUpgrade(SQLiteDatabase d,int oldv,int newv){if(oldv<2){for(String col:new String[]{"abv","pairing","elaborate","sweetness"})d.execSQL("ALTER TABLE entry ADD COLUMN "+col+" TEXT");}}
+ @Override public void onOpen(SQLiteDatabase d){super.onOpen(d);if(!d.isReadOnly())d.execSQL("CREATE TABLE IF NOT EXISTS lenta_images(id TEXT PRIMARY KEY,urls TEXT NOT NULL)");}
+ static String validLentaImage(String value,String sku){
+     try{URI u=URI.create(value);String path=u.getPath();if("https".equals(u.getScheme())&&"cdn.api.lenta.com".equalsIgnoreCase(u.getHost())&&u.getUserInfo()==null&&sku.matches("[0-9]+")&&path!=null&&path.contains("/photo/"+sku+"/"))return u.toString();}catch(Exception ignored){}
+     return "";
+ }
+ static JSONArray imageCandidates(JSONObject item,String sku){
+     LinkedHashSet<String> out=new LinkedHashSet<>();JSONArray images=item.optJSONArray("images");ArrayList<JSONObject> ordered=new ArrayList<>();
+     if(images!=null)for(int i=0;i<images.length();i++){JSONObject j=images.optJSONObject(i);if(j!=null)ordered.add(j);}
+     ordered.sort(Comparator.comparingInt(x->x.optInt("position",999)));
+     for(JSONObject image:ordered){
+       for(String key:Arrays.asList("pathLarge","pathOriginal","pathMedium","pathPreview","pathIcon","url","imgUrl","thumbnail")){
+          String u=validLentaImage(val(image,key),sku);if(!u.isEmpty()){out.add(u);break;}
+       }
+     }
+     for(String key:Arrays.asList("imageUrl","imgUrl","thumbnail","photo")){String u=validLentaImage(val(item,key),sku);if(!u.isEmpty())out.add(u);}
+     return new JSONArray(out);
+ }
+ static String largeLentaImage(String u,String sku){String safe=validLentaImage(u,sku);return safe.replaceFirst("/resample/webp/(?:100|250|500)x(?:100|250|500)/photo/","/resample/webp/900x900/photo/");}
+ JSONArray lentaImages(String sku)throws Exception{
+     JSONArray out=new JSONArray();if(!sku.matches("[0-9]+"))return out;SQLiteDatabase d=getReadableDatabase();LinkedHashSet<String> urls=new LinkedHashSet<>();
+     try(Cursor cur=d.rawQuery("SELECT urls FROM lenta_images WHERE id=?",new String[]{sku})){if(cur.moveToFirst()){JSONArray a=new JSONArray(cur.getString(0));for(int i=0;i<a.length();i++){String u=validLentaImage(a.optString(i),sku);if(!u.isEmpty())urls.add(u);}}}
+     try(Cursor cur=d.rawQuery("SELECT photo FROM entry WHERE source='lenta' AND id=?",new String[]{sku})){if(cur.moveToFirst()){String u=validLentaImage(cur.getString(0),sku);if(!u.isEmpty()){urls.add(largeLentaImage(u,sku));urls.add(u);}}}
+     for(String u:urls)out.put(u);return out;
+ }
  interface Progress{void report(int n,String text);}
  static String norm(String x){if(x==null)return "";return Normalizer.normalize(x.toLowerCase(Locale.ROOT),Normalizer.Form.NFD).replaceAll("\\p{M}","").replace('ё','е').replaceAll("[^\\p{L}\\p{N}]+"," ").trim();}
  static String year(String x){java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:19|20)\\d{2}").matcher(x);String y="";while(m.find())y=m.group();return y;}
@@ -119,7 +143,7 @@ final class WineStore extends SQLiteOpenHelper {
  static final String[] LENTA_WINES={"22541","17042"};
  void lenta(String store,Progress pg)throws Exception{
     if(!store.matches("\\d+"))throw new IOException("Неверный магазин");
-    LinkedHashMap<String,JSONObject> results=new LinkedHashMap<>();
+    LinkedHashMap<String,JSONObject> results=new LinkedHashMap<>();LinkedHashMap<String,JSONArray> imageRows=new LinkedHashMap<>();
     for(int cat=0;cat<LENTA_WINES.length;cat++){
      String url="https://integration.api.lenta.com/catalog/v1/items?stores="+store+"&channel=locc&retailBrand=lo&categoryId="+LENTA_WINES[cat]+"&limit=100&offset=";
      int offset=0,total;
@@ -129,7 +153,7 @@ final class WineStore extends SQLiteOpenHelper {
       if(a.length()==0&&offset<total)throw new IOException("Неполный каталог. Старые данные сохранены.");
       for(int i=0;i<a.length();i++){
        JSONObject v=a.getJSONObject(i),prices=v.optJSONObject("prices"),w=v.optJSONObject("weight");
-       JSONArray imgs=v.optJSONArray("images");String n=val(v,"name"),id=val(v,"id"),img=imgs!=null&&imgs.length()>0?val(imgs.getJSONObject(0),"pathMedium"):"";
+       String n=val(v,"name"),id=val(v,"id");JSONArray candidates=imageCandidates(v,id);String img=candidates.optString(0);JSONArray imgs=v.optJSONArray("images");if(!img.isEmpty()&&imgs!=null){for(int k=0;k<imgs.length();k++){JSONObject pic=imgs.optJSONObject(k);if(pic!=null&&img.equals(validLentaImage(val(pic,"pathLarge"),id))){String medium=validLentaImage(val(pic,"pathMedium"),id);if(!medium.isEmpty())img=medium;break;}}}imageRows.put(id,candidates);
        if(!store.equals(val(v,"storeId")))throw new IOException("Каталог другого магазина. Старые данные сохранены.");
        if(n.isEmpty()||id.isEmpty()||prices==null)continue;
        // The parent sparkling category also contains recommended cider and soft drinks.
@@ -146,7 +170,7 @@ final class WineStore extends SQLiteOpenHelper {
     }
     if(results.isEmpty())throw new IOException("В этом магазине каталог пуст");
     SQLiteDatabase d=getWritableDatabase();d.beginTransaction();try{
-      d.delete("entry","source=?",new String[]{LENTA});for(JSONObject v:results.values())put(d,LENTA,v);mark(d,LENTA,0,"Магазин "+store);d.setTransactionSuccessful();
+      d.delete("entry","source=?",new String[]{LENTA});for(JSONObject v:results.values()){put(d,LENTA,v);String id=val(v,"id");JSONArray urls=imageRows.get(id);if(urls!=null&&urls.length()>0){ContentValues im=new ContentValues();im.put("id",id);im.put("urls",urls.toString());d.insertWithOnConflict("lenta_images",null,im,SQLiteDatabase.CONFLICT_REPLACE);}}mark(d,LENTA,0,"Магазин "+store);d.setTransactionSuccessful();
     }finally{d.endTransaction();}
     pg.report(100,results.size()+" позиций");
  }
