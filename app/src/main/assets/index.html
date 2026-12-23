@@ -151,6 +151,28 @@ main{width:100%}
 .guide-steps button{flex:1 1 auto;min-width:min-content;max-width:100%;overflow-wrap:anywhere;white-space:normal}
 #vintage-choices button,.sheet .row.wrap button{max-width:100%;overflow-wrap:anywhere;word-break:normal;white-space:normal}
 #vintage-choices>small{flex:1 0 100%;min-width:0;overflow-wrap:anywhere}
+
+/* Capacity controls both visible slots and density. 10 retains the generous original shelf;
+   denser modes scale the whole bottle, empty slot, text and label together. */
+.shelf[data-cols="2"]{--cols:2;--cell-gap:8px}
+.shelf[data-cols="3"]{--cols:3;--cell-gap:7px;--bottle-h:124px;--glass-w:54px;--glass-h:120px;--label-top:64px;--label-w:28px;--label-h:35px;--empty-w:54px;--empty-h:111px;--empty-svg-w:42px;--empty-svg-h:100px;--name-size:11px;--price-size:11px}
+.shelf[data-cols="4"]{--cols:4;--cell-gap:6px;--bottle-h:106px;--glass-w:46px;--glass-h:103px;--label-top:55px;--label-w:24px;--label-h:30px;--empty-w:46px;--empty-h:95px;--empty-svg-w:36px;--empty-svg-h:85px;--name-size:10px;--price-size:10px}
+.shelf[data-cols="5"]{--cols:5;--cell-gap:5px;--bottle-h:92px;--glass-w:40px;--glass-h:89px;--label-top:47px;--label-w:21px;--label-h:26px;--empty-w:40px;--empty-h:83px;--empty-svg-w:31px;--empty-svg-h:74px;--name-size:9.5px;--price-size:9.5px}
+.shelf[data-cols]{grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:0 var(--cell-gap)}
+.shelf[data-cols]:not([data-cols="2"]) .bottle{min-height:0;padding:7px 0 9px;justify-content:flex-start}
+.shelf[data-cols]:not([data-cols="2"]) .shelf-art{height:var(--bottle-h)}
+.shelf[data-cols]:not([data-cols="2"]) .shelf-art svg{height:var(--glass-h);width:var(--glass-w);max-width:100%}
+.shelf[data-cols]:not([data-cols="2"]) .shelf-packshot{height:var(--bottle-h);width:100%;object-fit:contain}
+.shelf[data-cols]:not([data-cols="2"]) .shelf-label{top:var(--label-top);width:var(--label-w);height:var(--label-h);max-width:85%}
+.shelf[data-cols]:not([data-cols="2"]) .placeholder{width:var(--empty-w);height:var(--empty-h);max-width:100%}
+.shelf[data-cols]:not([data-cols="2"]) .placeholder svg{width:var(--empty-svg-w);height:var(--empty-svg-h);max-width:100%}
+.shelf[data-cols]:not([data-cols="2"]) .bottle .name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;line-height:1.22;min-height:3.66em;max-height:3.66em;font-size:var(--name-size);padding:0 1px}
+.shelf[data-cols="5"] .bottle .name{-webkit-line-clamp:2;min-height:2.44em;max-height:2.44em}
+.shelf[data-cols]:not([data-cols="2"]) .shelf-vintage{font-size:var(--name-size);min-height:1.15em}
+.shelf[data-cols]:not([data-cols="2"]) .bottle .price{min-height:2.45em;padding-top:3px;white-space:normal;overflow-wrap:anywhere}
+.shelf[data-cols]:not([data-cols="2"]) .bottle .price small{font-size:var(--name-size);max-width:100%;overflow-wrap:anywhere}
+.shelf[data-cols]:not([data-cols="2"]) .bottle .price strong{font-size:var(--price-size);white-space:normal;overflow-wrap:anywhere;max-width:100%;font-variant-numeric:tabular-nums}
+
 </style></head><body><header><span class="brand">TERROIR</span><button class="gear" data-act="settings" aria-label="Настройки"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path d="M10 3h4l.7 2.6 2.1 1.2 2.6-.7 2 3.5-1.9 1.9v2l1.9 1.9-2 3.5-2.6-.7-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.6.7-2-3.5 1.9-1.9v-2L2.6 9.6l2-3.5 2.6.7 2.1-1.2L10 3Z"/></svg></button></header><main id="main"></main><nav id="nav"></nav><div id="toast" aria-live="polite" aria-atomic="true"></div><script src="taste-index.js"></script><script src="app.js"></script><script src="i18n.js"></script></body></html>
 
 
