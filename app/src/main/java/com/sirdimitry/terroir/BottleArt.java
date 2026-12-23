@@ -27,6 +27,24 @@ final class BottleArt {
             out.setPixels(p,t*w+l,w,0,0,bw,bh);return out;
         }finally{if(sample!=input)sample.recycle();}
     }
-    private static boolean background(int p){int a=p>>>24,r=(p>>16)&255,g=(p>>8)&255,b=p&255;return a<24||(r>=240&&g>=240&&b>=240&&Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<14);}
+    static Bitmap label(Bitmap input){
+        int w=input.getWidth(),h=input.getHeight();if(w<80||h<80)return null;
+        int edge=Math.max(w,h);Bitmap sample=edge>600?Bitmap.createScaledBitmap(input,Math.max(1,w*600/edge),Math.max(1,h*600/edge),true):input;
+        try{
+            int sw=sample.getWidth(),sh=sample.getHeight(),n=sw*sh;int[] rgba=new int[n],queue=new int[n];boolean[] seen=new boolean[n];sample.getPixels(rgba,0,sw,0,0,sw,sh);
+            int best=0,bl=0,br=0,bt=0,bb=0;
+            for(int y=sh/5;y<sh*4/5;y++)for(int x=sw/5;x<sw*4/5;x++){
+                int k=y*sw+x;if(seen[k]||!lightLabel(rgba[k]))continue;int head=0,tail=0,l=x,r=x,t=y,b=y;seen[k]=true;queue[tail++]=k;
+                while(head<tail){int q=queue[head++],qx=q%sw,qy=q/sw;l=Math.min(l,qx);r=Math.max(r,qx);t=Math.min(t,qy);b=Math.max(b,qy);
+                    for(int j:new int[]{qx>0?q-1:-1,qx<sw-1?q+1:-1,qy>0?q-sw:-1,qy<sh-1?q+sw:-1})if(j>=0&&!seen[j]&&lightLabel(rgba[j])){seen[j]=true;queue[tail++]=j;}}
+                double aspect=(r-l+1)/(double)(b-t+1);if(tail>best&&tail>n*.10&&aspect>=.38&&aspect<=2.5&&l>sw*.04&&r<sw*.96&&t>sh*.02&&b<sh*.98){best=tail;bl=l;br=r;bt=t;bb=b;}
+            }
+            if(best>0){int l=bl*w/sw,t=bt*h/sh,r=Math.min(w,(br+1)*w/sw),b=Math.min(h,(bb+1)*h/sh);if(r-l>=30&&b-t>=30)return Bitmap.createBitmap(input,l,t,r-l,b-t);}
+            if(w/(double)h>=.95&&w/(double)h<=2.2)return Bitmap.createBitmap(input,w/12,h/12,w-w/6,h-h/6);
+            return null;
+        }finally{if(sample!=input)sample.recycle();}
+    }
+    private static boolean lightLabel(int p){int r=(p>>16)&255,g=(p>>8)&255,b=p&255;return p>>>24>100&&Math.min(r,Math.min(g,b))>125&&Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<55;}
+    private static boolean background(int p){int a=p>>>24,r=(p>>16)&255,g=(p>>8)&255,b=p&255;return a<24||(r>=224&&g>=224&&b>=224&&Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<14);}
     private static int width(int[] p,int w,int y,int l,int r){int a=r+1,b=l-1;for(int x=l;x<=r;x++)if((p[y*w+x]>>>24)>=24){a=Math.min(a,x);b=Math.max(b,x);}return Math.max(0,b-a+1);}
 }
