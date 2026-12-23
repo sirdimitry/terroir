@@ -24,6 +24,20 @@ public final class BarcodeScanActivity extends Activity implements SurfaceHolder
     private final AtomicBoolean reading=new AtomicBoolean();
     private boolean resumed,done,surfaceReady,torch;
     private int generation;
+    private final Map<String,Integer> sightings=new HashMap<>();
+    private int frames;
+    static List<String[]> confirm(List<String[]> decoded,Map<String,Integer> seen){
+        Map<String,Integer> next=new HashMap<>();List<String[]> stable=new ArrayList<>();
+        for(String[] item:decoded){
+            String key=item[0].isEmpty()?item[1]:String.format(Locale.ROOT,"%14s",item[0]).replace(' ','0');
+            if(next.containsKey(key))continue;
+            int n=seen.getOrDefault(key,0)+1;next.put(key,n);
+            if(n>=3)stable.add(item);
+        }
+        seen.clear();seen.putAll(next);
+        stable.sort(Comparator.comparingInt(x->x[0].isEmpty()?2:x[1].contains("DATA_MATRIX")||x[1].contains("EAN_13")||x[1].contains("UPC_A")?0:1));
+        return stable;
+    }
     private TextView status;
     private String lang="ru";
     private int dip(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -87,11 +101,11 @@ public final class BarcodeScanActivity extends Activity implements SurfaceHolder
             worker.execute(()->{
                 List<String[]> result=new ArrayList<>();try{result=BottleReader.readFrameAll(data,w,h);}catch(Exception ignored){}
                 final List<String[]> decoded=result;
-                main.post(()->{reading.set(false);if(done||!resumed||generation!=token||camera!=source){if(!done&&resumed&&camera!=null)nextFrame();return;}if(!decoded.isEmpty()){
-                    done=true;Intent reply=new Intent();reply.putExtra("barcode",decoded.get(0)[0]);reply.putExtra("codeType",decoded.get(0)[1]);org.json.JSONArray codes=new org.json.JSONArray();for(String[] item:decoded)codes.put(WineStore.obj("barcode",item[0],"codeType",item[1]));reply.putExtra("codes",codes.toString());setResult(RESULT_OK,reply);releaseCamera();finish();
+                main.post(()->{reading.set(false);if(done||!resumed||generation!=token||camera!=source){if(!done&&resumed&&camera!=null)nextFrame();return;}List<String[]> stable=confirm(decoded,sightings);if(!stable.isEmpty()){
+                    done=true;Intent reply=new Intent();reply.putExtra("barcode",stable.get(0)[0]);reply.putExtra("codeType",stable.get(0)[1]);org.json.JSONArray codes=new org.json.JSONArray();for(String[] item:stable)codes.put(WineStore.obj("barcode",item[0],"codeType",item[1]));reply.putExtra("codes",codes.toString());setResult(RESULT_OK,reply);releaseCamera();finish();
                 }else{main.postDelayed(this::nextFrame,90);}});
             });
         });}catch(Exception ignored){}
     }
-    private void releaseCamera(){generation++;Camera c=camera;camera=null;if(c!=null){try{c.setOneShotPreviewCallback(null);c.stopPreview();}catch(Exception ignored){}try{c.release();}catch(Exception ignored){}}}
+    private void releaseCamera(){generation++;sightings.clear();Camera c=camera;camera=null;if(c!=null){try{c.setOneShotPreviewCallback(null);c.stopPreview();}catch(Exception ignored){}try{c.release();}catch(Exception ignored){}}}
 }
