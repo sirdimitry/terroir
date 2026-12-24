@@ -5,13 +5,14 @@ const fixtureStores=[{id:'9988',cityName:'Санкт-Петербург',address
 function auditSetup(lang,view){
   document.querySelectorAll('#overlay').forEach(x=>x.remove()); document.body.classList.remove('ime-open','sheet-open');document.body.classList.add('reduced');
   rootPages={};activeRoot=roots.includes(view)?view:'shelf';lastShown='';catalogState=null;catalogInFlight=null;storeQuery=null;scanConflicts=[];prefs.lang=lang;prefs.reduced=true;prefs.store='9988';prefs.address=fixtureStores[0].cityName+' · '+fixtureStores[0].address;
-  shelf=[fixtureLocal,fixtureRef];current=fixtureRef;pendingForm=fixtureLocal;history=[];tasteResultState=null;scanSnapshot=null;visualSnapshot=null;searchResult=null;
+  shelf=[fixtureLocal,fixtureRef];current=fixtureRef;pendingForm=fixtureLocal;history=[];tasteResultState=null;tasteAdvancedOpen=false;scanDetailsOpen=false;scanSnapshot=null;visualSnapshot=null;searchResult=null;
   stats={lenta:{count:345,updated:Date.now(),note:'магазин 9988'}};
   for(let [key] of databases) stats[key]={count:123456,updated:Date.now(),bytes:123456789};
-  call=(method,...args)=>Promise.resolve(method==='status'?stats:method==='storesLive'?fixtureStores:method==='suggestProducts'?[fixtureWine,fixtureRef]:[fixtureWine,fixtureRef]);
+  call=(method,...args)=>Promise.resolve(method==='status'?stats:method==='storesLive'?fixtureStores:method==='lentaPage'?{items:[fixtureWine],total:1,offset:0,revision:stats.lenta.updated}:method==='lentaSku'?[fixtureWine]:[fixtureWine,fixtureRef]);
   switch(view){
     case 'taste-results':tab='taste';tasteResultState={mode:'closest',shop:'9988',items:[fixtureWine,fixtureRef]};tasteRefsOpen=true;renderTaste();break;
-    case 'scan-results':tab='scan';renderScan();document.querySelector('#scan-results').innerHTML='<div class="rule"></div><h3>Поиск по базам</h3>'+databases.map(([k,n])=>stRow(k,n)).join('')+'<div class="notice">Совпадений в источниках: 123456</div>'+listHTML([fixtureWine,fixtureRef]);for(let [k] of databases)scanStage(k,'Найдено: 100+',100);break;
+    case 'taste-advanced':tab='taste';tasteAdvancedOpen=true;renderTaste();break;
+    case 'scan-results':case 'scan-source-details':tab='scan';scanDetailsOpen=view==='scan-source-details';scanSnapshot={steps:[['lenta','Lenta'],...databases.map(([k,n])=>[k,n])],states:Object.fromEntries([['lenta'],...databases].map(([k])=>[k,{text:'100+',n:100}])),summary:'123456',items:[fixtureWine,fixtureRef],running:false};renderScan();break;
     case 'visual-results':tab='scan';visualSnapshot={items:[fixtureWine,fixtureRef],indexed:12,considered:345,partial:true,busy:false};renderScan();break;
     case 'manual-conflict':tab='form';pendingForm={...fixtureLocal,year:'2013',fieldSources:{year:'manual'}};recordEvidence(pendingForm,'year','2020','lenta');renderForm();showManualConflicts(pendingForm,manualConflicts(pendingForm));break;
     case 'vintage-choices':tab='form';pendingForm={...fixtureLocal,_vintageOptions:[{year:'2013',sources:['LWIN','X-Wines']},{year:'2020',sources:['WineSensed','Open Food Facts']}],_vintageDone:true,_vintagePartial:true};renderForm();break;
@@ -61,3 +62,27 @@ function auditInteractions(){
  return {ok:Object.values(checks).every(Boolean),checks};
 }
 function auditKeyboard(){let field=$('#f-notes'),r=field.getBoundingClientRect(),v=editableViewport(),h=$('header').getBoundingClientRect();return {ok:document.body.classList.contains('ime-open')&&r.top>=h.bottom-3&&r.bottom<=v.top+v.height+3&&getComputedStyle($('#nav')).display==='none',rect:{top:r.top,bottom:r.bottom},header:h.bottom,viewport:v.height,nav:getComputedStyle($('#nav')).display}}
+
+// Regression fixtures are confined to the QA WebView; no live catalogue or phone is used.
+async function auditCatalogueRegression(){
+ const savedCall=call,savedSave=save,savedShelf=shelf,savedStats=stats,savedStore=prefs.store,savedTab=tab,savedCurrent=current,savedCatalogState=catalogState;
+ try{
+  if(shelfPriceWorking)await shelfPriceWorking;
+  prefs.store='9988';stats={...stats,lenta:{updated:123456,count:603,note:'магазин 9988'}};catalogQuery='test';catalogState=null;tab='catalog';renderCatalog();
+  if(catalogInFlight)await catalogInFlight.promise;
+  const data=Array.from({length:603},(_,i)=>({...fixtureWine,id:String(997000000+i),shop:'9988'}));
+  call=async(method,...args)=>{if(method==='lentaPage'){const offset=args[2],limit=args[3];return {items:data.slice(offset,offset+limit),total:data.length,offset,revision:123456}}throw Error('Unexpected '+method)};
+  await fillCatalog('test');if(catalogState.items.length!==100||catalogState.total!==603||!$('[data-act=catalog-more]'))throw Error('first page');
+  for(let i=0;i<6;i++)await fillCatalog('test',true);
+  if(catalogState.items.length!==603||new Set(catalogState.items.map(x=>x.id)).size!==603||$('[data-act=catalog-more]'))throw Error('all pages');
+  call=async()=>{throw Error('simulated outage')};await fillCatalog('new query');if(catalogState.items.length!==603||!catalogState.error||!$('#catalog-results .notice.error'))throw Error('old results lost');
+  // Price beyond first 500 via exact SKU; transient interruption preserves last confirmed amount.
+  tab='settings';shelf=[{...data[602],uid:'catalog-audit',linked:{shop:'9988',id:data[602].id,price:'1200',seen:123000,year:'2021'}}];save=()=>true;shelfPriceAttempt.clear();
+  let exactCalls=0;call=async(method,shop,sku)=>{if(method==='lentaSku'&&sku===data[602].id){exactCalls++;return [{...data[602],price:'1299'}]}throw Error('Unexpected '+method)};
+  await syncShelfPrices();if(exactCalls!==1||shelf[0].linked.price!=='1299')throw Error('SKU price');
+  stats.lenta.updated++;call=async()=>{throw Error('offline')};await syncShelfPrices();if(shelf[0].linked.price!=='1299'||!shelf[0].linked.unconfirmed)throw Error('lost confirmed price');
+  tab='detail';current=shelf[0];const target=detailTarget();navigationGeneration++;if(detailStill(target))throw Error('navigation guard');
+  current=shelf[0];const target2=detailTarget();current={...shelf[0],uid:'other'};if(detailStill(target2))throw Error('identity guard');
+  return true;
+ }catch(ex){return String(ex)}finally{call=savedCall;save=savedSave;shelf=savedShelf;stats=savedStats;prefs.store=savedStore;tab=savedTab;current=savedCurrent;catalogState=savedCatalogState;shelfPriceAttempt.clear()}
+}

@@ -166,12 +166,32 @@ main{width:100%}
 .shelf[data-cols]:not([data-cols="2"]) .shelf-label{top:var(--label-top);width:var(--label-w);height:var(--label-h);max-width:85%}
 .shelf[data-cols]:not([data-cols="2"]) .placeholder{width:var(--empty-w);height:var(--empty-h);max-width:100%}
 .shelf[data-cols]:not([data-cols="2"]) .placeholder svg{width:var(--empty-svg-w);height:var(--empty-svg-h);max-width:100%}
-.shelf[data-cols]:not([data-cols="2"]) .bottle .name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;line-height:1.22;min-height:3.66em;max-height:3.66em;font-size:var(--name-size);padding:0 1px}
-.shelf[data-cols="5"] .bottle .name{-webkit-line-clamp:2;min-height:2.44em;max-height:2.44em}
+.shelf[data-cols]:not([data-cols="2"]) .bottle .name{display:block;-webkit-line-clamp:unset;overflow:visible;overflow-wrap:anywhere;line-height:1.22;min-height:3.66em;max-height:none;font-size:var(--name-size);padding:0 1px}
+.shelf[data-cols="5"] .bottle .name{min-height:2.44em;max-height:none}
 .shelf[data-cols]:not([data-cols="2"]) .shelf-vintage{font-size:var(--name-size);min-height:1.15em}
 .shelf[data-cols]:not([data-cols="2"]) .bottle .price{min-height:2.45em;padding-top:3px;white-space:normal;overflow-wrap:anywhere}
 .shelf[data-cols]:not([data-cols="2"]) .bottle .price small{font-size:var(--name-size);max-width:100%;overflow-wrap:anywhere}
 .shelf[data-cols]:not([data-cols="2"]) .bottle .price strong{font-size:var(--price-size);white-space:normal;overflow-wrap:anywhere;max-width:100%;font-variant-numeric:tabular-nums}
+
+/* Compact, restrained secondary controls */
+.quiet-details{border:0;border-top:1px solid #c7b9aa;border-bottom:1px solid #c7b9aa;margin:12px 0;padding:0 0 8px;min-width:0}.quiet-details summary{padding:14px 0;min-height:44px;color:#693942;font-weight:650;cursor:pointer;line-height:1.45;overflow-wrap:anywhere;list-style-position:inside}.quiet-details:not([open]){padding-bottom:0}.scan-overview{padding:10px 0 2px;color:#5d694f;min-height:55px}.scan-overview .progress{margin-top:8px}.scan-overview #scan-total-count{white-space:nowrap;flex-shrink:0}.scan-overview strong{min-width:0;overflow-wrap:anywhere}
+
+/* Guided entry, compact and in the original cream/sage/burgundy palette */
+.bottle-form{min-width:0;max-width:100%}
+.guide-steps button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px;overflow-wrap:anywhere;line-height:1.26}
+.guide-step-no{font-size:11px;opacity:.8;letter-spacing:.08em}
+.guide-preview.photoPreview{display:block;width:100%;height:auto;max-height:160px;object-fit:contain;background:#f5efe5;margin:6px 0 10px}
+.guide-code-value{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;letter-spacing:.06em;font-weight:650}
+.form-optional{border-top:1px solid #b5b4a4;margin-top:18px}
+.form-optional summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:9px;padding:10px 0;list-style:none;color:#656b53;font-weight:650;overflow-wrap:anywhere}
+.form-optional summary::-webkit-details-marker{display:none}
+.form-optional summary::before{content:"+";flex:none;width:18px;text-align:center;font-size:16px}
+.form-optional[open] summary::before{content:"−"}
+.form-optional-content{padding-bottom:6px}
+.form-save{position:sticky;bottom:calc(var(--nav-h) + 2px);z-index:4;padding:9px 0 3px;margin-top:20px;border-top:1px solid #b5b4a4;background:#f5efe5}
+.form-save button{width:100%;min-height:44px}
+body.ime-open .form-save{position:static}
+html:has(.bottle-form){scroll-padding-bottom:calc(var(--nav-h) + 72px)}
 
 </style></head><body><header><span class="brand">TERROIR</span><button class="gear" data-act="settings" aria-label="Настройки"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path d="M10 3h4l.7 2.6 2.1 1.2 2.6-.7 2 3.5-1.9 1.9v2l1.9 1.9-2 3.5-2.6-.7-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.6.7-2-3.5 1.9-1.9v-2L2.6 9.6l2-3.5 2.6.7 2.1-1.2L10 3Z"/></svg></button></header><main id="main"></main><nav id="nav"></nav><div id="toast" aria-live="polite" aria-atomic="true"></div><script src="taste-index.js"></script><script src="app.js"></script><script src="i18n.js"></script></body></html>
 

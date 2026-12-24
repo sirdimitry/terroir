@@ -52,6 +52,21 @@ final class WineStore extends SQLiteOpenHelper {
  // Deliberately omit year, price, stock and shop: no live availability is asserted.
  if(out.length()==0&&LENTA.equals(source)&&"640978".equals(WineCodes.lentaId(q))&&!hasLentaSku(d,"640978"))out.put(obj("source",LENTA,"id","640978","name","Champagne Camiat et Fils Tradition","brand","Camiat et Fils","kind","Sparkling","country","France","volume","0.75 L","barcode","3770024790009","link","https://lenta.com/product/vino-igristoe-tradition-vyderzh-bryut-bel-franciya-075l-640978/","price","","stock","","shop","","seen",""));
  return out;}
+ JSONObject lentaPage(String shop,String q,int offset,int size)throws Exception{
+  if(shop==null||!shop.matches("[0-9]+"))return new JSONObject().put("items",new JSONArray()).put("total",0).put("offset",0).put("revision",0);
+  int start=Math.max(0,offset),limit=Math.max(1,Math.min(500,size));SQLiteDatabase d=getReadableDatabase();
+  ArrayList<String> args=new ArrayList<>();args.add(shop);StringBuilder where=new StringBuilder("source='lenta' AND shop=?");appendSearch(where,args,q,false);
+  String[] params=args.toArray(new String[0]);JSONArray items=new JSONArray();long revision=0;int total=0;
+  d.beginTransactionNonExclusive();try{
+   try(Cursor cur=d.rawQuery("SELECT count(*) FROM entry WHERE "+where,params)){if(cur.moveToFirst())total=cur.getInt(0);}
+   try(Cursor cur=d.query("entry",null,where.toString(),params,null,null,"name COLLATE NOCASE,id",limit+" OFFSET "+start)){while(cur.moveToNext())items.put(lentaRow(cur));}
+   try(Cursor cur=d.rawQuery("SELECT updated FROM state WHERE source='lenta'",null)){if(cur.moveToFirst())revision=cur.getLong(0);}
+   d.setTransactionSuccessful();
+  }finally{d.endTransaction();}
+  return new JSONObject().put("items",items).put("total",total).put("offset",start).put("revision",revision);
+ }
+ JSONObject lentaRow(Cursor cur)throws Exception{JSONObject row=new JSONObject();for(int i=0;i<cur.getColumnCount();i++)row.put(cur.getColumnName(i),cur.isNull(i)?"":cur.getString(i));if(val(row,"barcode").isEmpty()){String checked=WineCodes.lentaGtin(val(row,"id"));if(!checked.isEmpty())row.put("barcode",checked);}return row;}
+ JSONArray lentaSku(String shop,String sku)throws Exception{JSONArray out=new JSONArray();if(shop==null||sku==null||!shop.matches("[0-9]+")||!sku.matches("[0-9]+"))return out;try(Cursor cur=getReadableDatabase().query("entry",null,"source='lenta' AND shop=? AND id=?",new String[]{shop,sku},null,null,null,"1")){if(cur.moveToFirst())out.put(lentaRow(cur));}return out;}
  boolean hasLentaSku(SQLiteDatabase d,String id){try(Cursor cur=d.rawQuery("SELECT 1 FROM entry WHERE source='lenta' AND id=? LIMIT 1",new String[]{id})){return cur.moveToFirst();}}
  JSONArray suggestProducts(String source,String shop,String q)throws Exception{JSONArray out=new JSONArray();String cleaned=norm(q);if(cleaned.isEmpty()||cleaned.length()>150)return out;ArrayList<String> args=new ArrayList<>();StringBuilder where=new StringBuilder("1");if("lenta".equals(source)){if(!shop.matches("\\d+"))return out;where.append(" AND source='lenta' AND shop=?");args.add(shop);}else if(shop.matches("\\d+")){where.append(" AND (source<>'lenta' OR shop=?)");args.add(shop);}else where.append(" AND source<>'lenta'");appendSearch(where,args,q,true);String literal="%"+escLike(cleaned)+"%",word="% "+escLike(cleaned)+"%";args.add(escLike(cleaned)+"%");args.add(word);args.add(literal);String sql="SELECT name,brand,source,shop FROM entry WHERE "+where+" ORDER BY CASE WHEN key LIKE ? ESCAPE '\\' THEN 0 WHEN key LIKE ? ESCAPE '\\' THEN 1 WHEN key LIKE ? ESCAPE '\\' THEN 2 ELSE 3 END,source='lenta' DESC,name COLLATE NOCASE LIMIT 70";HashSet<String> seen=new HashSet<>();try(Cursor cur=getReadableDatabase().rawQuery(sql,args.toArray(new String[0]))){while(cur.moveToNext()&&out.length()<8){String n=cur.getString(0);if(n==null||!seen.add(norm(n)))continue;out.put(obj("name",n,"brand",cur.getString(1),"source",cur.getString(2),"shop",cur.getString(3)));}}return out;}
 
