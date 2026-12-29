@@ -41,7 +41,7 @@ final class BottleReader {
         }
         if(LINEAR.contains(f))return WineCodes.valid(c)&&c.length()==(f==BarcodeFormat.EAN_13?13:f==BarcodeFormat.UPC_A?12:8)?c:"";
         // An arbitrary numeric 2D serial is not a GTIN. Require AI 01 or digital link.
-        if(WineCodes.valid(c.trim()))return "";
+        if(WineCodes.valid(c.trim().replaceFirst("^\\](d2|Q3|C1)","")))return "";
         return WineCodes.parse(c);
     }
     static boolean geometry(Result r,LuminanceSource crop){
@@ -79,38 +79,53 @@ final class BottleReader {
         }
         return new String[]{"",other};
     }
-    /** Fast preview-frame pass; frames remain in memory. */
-    static String[] readFrame(byte[] nv21,int w,int h){
-        if(nv21==null||w<32||h<32||nv21.length<w*h)return new String[]{"",""};
-        byte[] data=Arrays.copyOf(nv21,w*h);int cw=w,ch=h;
-        for(int angle=0;angle<4;angle++){
-            LuminanceSource full=new PlanarYUVLuminanceSource(data,cw,ch,0,0,cw,ch,false);
-            for(float[] g:new float[][]{{.08f,.24f,.92f,.76f},{.08f,.08f,.92f,.92f},{0,0,1,1}}){
-                int left=(int)(cw*g[0]),top=(int)(ch*g[1]),right=(int)(cw*g[2]),bottom=(int)(ch*g[3]);
-                LuminanceSource crop=full.crop(left,top,right-left,bottom-top);
-                for(List<BarcodeFormat> formats:Arrays.asList(MATRIX,LINEAR)){
-                    Result r=tryDecode(crop,formats,false,false);
-
-                    if(r!=null&&geometry(r,crop)){String product=fromResult(r);if(!product.isEmpty())return new String[]{product,r.getBarcodeFormat().name()};if(excise(r))return new String[]{"",EGAIS};}
-                }
-            }
-            if(angle<3){byte[] next=new byte[data.length];for(int y=0;y<ch;y++)for(int x=0;x<cw;x++)next[x*ch+ch-1-y]=data[y*cw+x];data=next;int t=cw;cw=ch;ch=t;}
+    // ZXing samples rows in both directions. Transpose only requested rows for portrait.
+    static final class Columns extends LuminanceSource {
+        final byte[] y;
+        Columns(byte[] y,int w,int h){super(h,w);this.y=y;}
+        public byte[] getRow(int col,byte[] row){
+            if(row==null||row.length<getWidth())row=new byte[getWidth()];
+            for(int i=0;i<getWidth();i++)row[i]=y[i*getHeight()+col];
+            return row;
         }
-        return new String[]{"",""};
+        public byte[] getMatrix(){throw new UnsupportedOperationException();}
     }
-    /** First find a product quickly; then scan overlapping regions for other codes in the same frame. */
+    static String[] readFrame(byte[] frame,int w,int h){
+        List<String[]> codes=readFrameAll(frame,w,h);
+        return codes.isEmpty()?new String[]{"",""}:codes.get(0);
+    }
     static List<String[]> readFrameAll(byte[] frame,int w,int h){
-        LinkedHashMap<String,String[]> found=new LinkedHashMap<>();String[] first=readFrame(frame,w,h);if(first[0].isEmpty()&&!EGAIS.equals(first[1]))return new ArrayList<>();if(EGAIS.equals(first[1]))found.put(EGAIS,first);else remember(found,first[0],first[1]);
-        byte[] data=Arrays.copyOf(frame,w*h);int cw=w,ch=h;long deadline=android.os.SystemClock.elapsedRealtime()+850;
-        float[][] regions={{0,0,1,1},{0,0,1,.62f},{0,.38f,1,1},{0,0,.62f,1},{.38f,0,1,1},{0,0,.64f,.64f},{.36f,0,1,.64f},{0,.36f,.64f,1},{.36f,.36f,1,1}};
-        for(int angle=0;angle<4;angle++){
-            PlanarYUVLuminanceSource full=new PlanarYUVLuminanceSource(data,cw,ch,0,0,cw,ch,false);
-            for(float[] g:regions){int l=(int)(cw*g[0]),t=(int)(ch*g[1]),r=(int)(cw*g[2]),b=(int)(ch*g[3]);if(r-l<32||b-t<32)continue;
-                LuminanceSource crop=full.crop(l,t,r-l,b-t);for(List<BarcodeFormat> formats:Arrays.asList(MATRIX,LINEAR)){Result result=tryDecode(crop,formats,false,false);if(result!=null&&geometry(result,crop)){String product=fromResult(result);if(!product.isEmpty())remember(found,product,result.getBarcodeFormat().name());else if(excise(result))found.put(EGAIS,new String[]{"",EGAIS});}}
-                if(found.size()>=4||android.os.SystemClock.elapsedRealtime()>deadline)return new ArrayList<>(found.values());
+        return readFrameAll(frame,w,h,new int[1]);
+    }
+    static List<String[]> readFrameAll(byte[] frame,int w,int h,int[] rejected){
+        if(frame==null||w<32||h<32||w>4096||h>4096||frame.length<w*h)throw new IllegalArgumentException();
+        long until=android.os.SystemClock.elapsedRealtime()+180;
+        Map<String,String[]> found=new LinkedHashMap<>();
+        LuminanceSource full=new PlanarYUVLuminanceSource(frame,w,h,0,0,w,h,false);
+        LuminanceSource vertical=new Columns(frame,w,h);
+        for(int center:new int[]{50,35,65,20,80,43,57,10,90}){
+            for(LuminanceSource axis:new LuminanceSource[]{vertical,full}){
+                if(android.os.SystemClock.elapsedRealtime()>=until||found.size()>=4)return new ArrayList<>(found.values());
+                int mid=axis.getHeight()*center/100;
+                byte[] rows=new byte[axis.getWidth()*5];
+                for(int k=0;k<5;k++)System.arraycopy(axis.getRow(mid+k-2,null),0,rows,k*axis.getWidth(),axis.getWidth());
+                LuminanceSource strip=new PlanarYUVLuminanceSource(rows,axis.getWidth(),5,0,0,axis.getWidth(),5,false);
+                collect(tryDecode(strip,LINEAR,true,false),strip,found,rejected);
             }
-            if(angle<3){byte[] next=new byte[data.length];for(int y=0;y<ch;y++)for(int x=0;x<cw;x++)next[x*ch+ch-1-y]=data[y*cw+x];data=next;int t=cw;cw=ch;ch=t;}
-        }return new ArrayList<>(found.values());
+        }
+        for(float[] g:new float[][]{{.24f,.15f,.52f,.70f},{0,0,1,1},{0,0,.58f,1},{.42f,0,.58f,1},{0,0,1,.58f},{0,.42f,1,.58f}}){
+            if(android.os.SystemClock.elapsedRealtime()>=until||found.size()>=4)break;
+            LuminanceSource crop=full.crop((int)(g[0]*w),(int)(g[1]*h),(int)(g[2]*w),(int)(g[3]*h));
+            collect(tryDecode(crop,MATRIX,false,false),crop,found,rejected);
+        }
+        return new ArrayList<>(found.values());
+    }
+    private static void collect(Result r,LuminanceSource src,Map<String,String[]> found,int[] rejected){
+        if(r==null)return;
+        String code=fromResult(r);
+        if(!code.isEmpty()&&geometry(r,src))remember(found,code,r.getBarcodeFormat().name());
+        else if(excise(r))found.put(EGAIS,new String[]{"",EGAIS});
+        else rejected[0]++;
     }
     static void remember(Map<String,String[]> out,String code,String format){
         String key=String.format(Locale.ROOT,"%14s",code).replace(' ','0');String[] prior=out.get(key);if(prior==null)out.put(key,new String[]{code,format});else if(!Arrays.asList(prior[1].split(" / ")).contains(format))prior[1]+=" / "+format;

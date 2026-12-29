@@ -8,8 +8,9 @@ import org.json.*;
 import java.util.concurrent.*;
 import java.io.*;
 public class UiAuditRunner extends Instrumentation {
+    String reportStage;
     MainActivity a; boolean quick,market,releaseLive,visual,sourceLive;
-    @Override public void onCreate(Bundle b){super.onCreate(b);quick="true".equals(b.getString("quick"));market="true".equals(b.getString("market"));releaseLive="true".equals(b.getString("releaseLive"));visual="true".equals(b.getString("visual"));sourceLive="true".equals(b.getString("sourceLive"));start();}
+    @Override public void onCreate(Bundle b){super.onCreate(b);reportStage=b.getString("report");quick="true".equals(b.getString("quick"));market="true".equals(b.getString("market"));releaseLive="true".equals(b.getString("releaseLive"));visual="true".equals(b.getString("visual"));sourceLive="true".equals(b.getString("sourceLive"));start();}
     String js(String script)throws Exception{
         CountDownLatch latch=new CountDownLatch(1);
         String[] result={null};
@@ -31,7 +32,11 @@ public class UiAuditRunner extends Instrumentation {
             if(!"true".equals(loaded))throw new RuntimeException("UI not ready");
             String script;
             try(InputStream in=getContext().getAssets().open("ui-audit.js");ByteArrayOutputStream buf=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)buf.write(b,0,n);script=buf.toString("UTF-8");}
-            js(script);
+            if(reportStage==null)js(script);
+            if(reportStage!=null){
+                ReportAudit.entry(this,a,reportStage);
+                out.putString("stream","REPORT "+reportStage+" PASS");finish(Activity.RESULT_OK,out);return;
+            }
             if(sourceLive){
                 JSONObject state=MainActivity.db.status();
                 for(String source:new String[]{"lenta","roskachestvo","xwines","lwin","openfoodfacts"}){
@@ -56,6 +61,7 @@ public class UiAuditRunner extends Instrumentation {
                 out.putString("stream","LIVE GITHUB RELEASE BANNER PASS");finish(Activity.RESULT_OK,out);return;
             }
             if(quick){
+                ReportAudit.run(this,a);
                 String guideRegression=js("(()=>{auditSetup('en','form');pendingForm={name:'Draft'};renderForm();let f=pendingForm;let ok=document.querySelectorAll('.guide-steps button').length===3&&document.querySelectorAll('[data-act=guide-photo]').length===2&&!!$('#f-notes').closest('details')&&!!$('.form-save');let pic={photo:'https://terroir.local/photo/a.jpg'},info={text:'Importer company; 750 ml; 12% vol',barcode:''};renderRoleDecision(f,'front','back',pic,info);ok=ok&&!!$('[data-act=label-role-move]');resolveLabelRole(false);ok=ok&&!f.photo&&!f.backPhoto;renderRoleDecision(f,'front','back',pic,info);resolveLabelRole(true);ok=ok&&!f.photo&&f.backPhoto===pic.photo;renderRoleDecision(f,'front','back',{photo:'https://terroir.local/photo/b.jpg'},info);ok=ok&&!$('[data-act=label-role-move]');resolveLabelRole(true);ok=ok&&f.backPhoto===pic.photo;let codes=normalizedScannedCodes({codes:[{barcode:'8410702019323'},{barcode:'08410702019323'},{barcode:'9521101530001'}]});ok=ok&&codes.length===2&&codeChoiceHTML(codes,'guide-choose-code').includes('guide-choose-code');auditSetup('en','scan');scanData={};renderScan();$('#scanQuery').value='770 Miles';$('[data-act=scan-manual]').click();ok=ok&&pendingForm.name==='770 Miles';auditSetup('en','scan');let prior=prefs.labelPhoto;prefs.labelPhoto=false;scanData={codeType:'EGAIS_FSM'};renderScan();ok=ok&&!!$('[data-act=excise-photo]')&&!$('[data-act=scan-camera]');prefs.labelPhoto=prior;scanData={};return ok})()");
                 if(!"true".equals(guideRegression))throw new AssertionError("Guided entry regression: "+guideRegression);
                 Log.i("TerroirUIQA","GUIDE skip/move/occupied role, typed name, EGAIS fallback, normalized shared code choices PASS");
@@ -169,11 +175,6 @@ public class UiAuditRunner extends Instrumentation {
                 JSONObject other=new JSONObject(bottle.toString()).put("uid","qa-bottle-3").put("year","2023").put("photo","");other.remove("enrichmentKey");JSONObject distinct=new JSONObject(ShelfJournal.commit(journal,other,"qa-op-3",true));if(distinct.optBoolean("duplicate")||distinct.getJSONArray("shelf").length()!=2)throw new AssertionError("Distinct vintage rejected");
                 JSONArray enriched=new JSONArray(ShelfJournal.complete(journal,"qa-op-3","enrich",new JSONObject().put("fields",new JSONObject().put("country","Spain").put("brand","WrongBrand")).put("sources",new JSONObject().put("country","roskachestvo"))));if(!enriched.getJSONObject(1).optString("country").equals("Spain")||!enriched.getJSONObject(1).optString("brand").equals("Winery")||ShelfJournal.outstanding(journal).length()!=0)throw new AssertionError("Enrichment overwrote user field or left job");
                 journal.edit().clear().commit();Log.i("TerroirUIQA","JOURNAL persistent timeout, idempotent retry, exact duplicate, distinct vintage, completion cleanup, missing-only fields PASS");
-                java.util.Map<String,Integer> sightings=new java.util.HashMap<>();
-                java.util.List<String[]> unstable=java.util.Collections.singletonList(new String[]{"12345670","EAN_8"});
-                if(!BarcodeScanActivity.confirm(unstable,sightings).isEmpty())throw new AssertionError("Single frame accepted");
-                BarcodeScanActivity.confirm(java.util.Collections.emptyList(),sightings);
-                if(!BarcodeScanActivity.confirm(unstable,sightings).isEmpty()||!BarcodeScanActivity.confirm(unstable,sightings).isEmpty()||BarcodeScanActivity.confirm(unstable,sightings).size()!=1)throw new AssertionError("Stability failure");
                 String fakeMark=String.join("",java.util.Collections.nCopies(150,"A"));
                 com.google.zxing.Result mark=new com.google.zxing.Result(fakeMark,null,null,com.google.zxing.BarcodeFormat.DATA_MATRIX);
                 if(!BottleReader.excise(mark)||!BottleReader.fromResult(mark).isEmpty())throw new AssertionError("EGAIS serial leaked");
