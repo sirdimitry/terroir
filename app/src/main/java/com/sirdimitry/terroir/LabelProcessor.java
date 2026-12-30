@@ -65,6 +65,9 @@ final class LabelProcessor {
     }
     static double edge(float[] p,int i,int j){return Math.hypot(p[i]-p[j],p[i+1]-p[j+1]);}
     static Bitmap crop(Bitmap b,float[] q,boolean adjust){
+        return crop(b,q,adjust,0,0);
+    }
+    static Bitmap crop(Bitmap b,float[] q,boolean adjust,int warmth,int brightness){
         if(!valid(q))throw new IllegalArgumentException();
         float[] p=q.clone();
         for(int i=0;i<8;i++)p[i]*=(i%2==0?b.getWidth():b.getHeight());
@@ -77,11 +80,11 @@ final class LabelProcessor {
         Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(out);canvas.drawColor(Color.WHITE);
         canvas.drawBitmap(b,m,new Paint(Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG));
-        if(adjust)enhance(out);
+        if(adjust||warmth!=0||brightness!=0)enhance(out,adjust,warmth,brightness);
         return out;
     }
     // A conservative monotone lift for shadows. Fade both corrections at either end of the range.
-    static void enhance(Bitmap out){
+    static void enhance(Bitmap out,boolean auto,int warmth,int brightness){
         int w=out.getWidth(),h=out.getHeight(),count=0,neutral=0;long sum=0;
         double[] rgb=new double[3];
         int[] row=new int[w];
@@ -99,11 +102,25 @@ final class LabelProcessor {
         double lift=Math.max(0,Math.min(14,(148-sum/(double)count)*.18));
         double average=(rgb[0]+rgb[1]+rgb[2])/3;
         int[][] lut=new int[3][256];
+        // Manual temperature works in stops. Keep green anchored. The wider blue
+        // range compensates a tungsten cast without guessing which paper is white.
+        double temp=Math.max(-6,Math.min(6,warmth));
+        double exposure=Math.max(-8,Math.min(8,brightness))*.11;
         for(int k=0;k<3;k++){
+            double gain=Math.pow(2,exposure+temp*(k==0?.08:k==2?-.17:0));
             double balance=neutral>=Math.max(32,count*.22)?Math.max(-3,Math.min(3,(average-rgb[k])/neutral)):0;
             for(int v=0;v<256;v++){
                 double t=v/255.;
-                lut[k][v]=(int)Math.round(v+(lift*(1-t)*1.6+balance)*4*t*(1-t));
+                double value=v+(auto?(lift*(1-t)*1.6+balance)*4*t*(1-t):0);
+                if(gain>1){
+                    // Monotone shoulder rolls off highlights instead of clipping the ink.
+                    double knee=215/gain;
+                    if(value>knee){
+                        double u=(value-knee)/(255-knee),slope=gain*(255-knee)/40;
+                        value=215+40*slope*u/(1+(slope-1)*u);
+                    }else value*=gain;
+                }else value*=gain;
+                lut[k][v]=(int)Math.max(0,Math.min(v==255?255:254,Math.round(value)));
             }
         }
         for(int y=0;y<h;y++){

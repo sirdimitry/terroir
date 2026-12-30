@@ -1,0 +1,282 @@
+[
+  {
+    "id": "white-neutral",
+    "photo": "white-neutral-camera.jpg",
+    "reference": "white-neutral-reference.png",
+    "corner_points_native_900x1200": [
+      [
+        190,
+        425
+      ],
+      [
+        710,
+        425
+      ],
+      [
+        710,
+        763
+      ],
+      [
+        190,
+        763
+      ]
+    ],
+    "reference_rgb": [
+      232,
+      230,
+      225
+    ],
+    "illumination_gains": [
+      1,
+      1,
+      1
+    ],
+    "gaussian_blur": 0,
+    "sha256": "f859a1ed64bcf29c994b2adcb7d7ed108713c959ea12c75179a208c3026642d3"
+  },
+  {
+    "id": "white-dim",
+    "photo": "white-dim-camera.jpg",
+    "reference": "white-dim-reference.png",
+    "corner_points_native_900x1200": [
+      [
+        210,
+        390
+      ],
+      [
+        740,
+        450
+      ],
+      [
+        670,
+        795
+      ],
+      [
+        180,
+        720
+      ]
+    ],
+    "reference_rgb": [
+      232,
+      230,
+      225
+    ],
+    "illumination_gains": [
+      0.47,
+      0.47,
+      0.47
+    ],
+    "gaussian_blur": 0,
+    "sha256": "dbe1a2174c453b5f7ac40eb5e5601d02a90eee77a544b644cc9507b9d76e39e8"
+  },
+  {
+    "id": "white-warm",
+    "photo": "white-warm-camera.jpg",
+    "reference": "white-warm-reference.png",
+    "corner_points_native_900x1200": [
+      [
+        240,
+        360
+      ],
+      [
+        735,
+        488
+      ],
+      [
+        648,
+        815
+      ],
+      [
+        155,
+        693
+      ]
+    ],
+    "reference_rgb": [
+      232,
+      230,
+      225
+    ],
+    "illumination_gains": [
+      0.93,
+      0.77,
+      0.48
+    ],
+    "gaussian_blur": 0,
+    "sha256": "72eea658b42310710bf9c22275bf98cc225226e015cacf865e09bb969a429d24"
+  },
+  {
+    "id": "gold-real",
+    "photo": "gold-real-camera.jpg",
+    "reference": "gold-real-reference.png",
+    "corner_points_native_900x1200": [
+      [
+        210,
+        390
+      ],
+      [
+        740,
+        450
+      ],
+      [
+        670,
+        795
+      ],
+      [
+        180,
+        720
+      ]
+    ],
+    "reference_rgb": [
+      209,
+      158,
+      63
+    ],
+    "illumination_gains": [
+      1,
+      1,
+      1
+    ],
+    "gaussian_blur": 0,
+    "sha256": "72f1a5799d7fbd720908733967dc027abe85d412fc24de2868635a73997bea00"
+  },
+  {
+    "id": "gold-dim-warm",
+    "photo": "gold-dim-warm-camera.jpg",
+    "reference": "gold-dim-warm-reference.png",
+    "corner_points_native_900x1200": [
+      [
+        240,
+        360
+      ],
+      [
+        735,
+        488
+      ],
+      [
+        648,
+        815
+      ],
+      [
+        155,
+        693
+      ]
+    ],
+    "reference_rgb": [
+      209,
+      158,
+      63
+    ],
+    "illumination_gains": [
+      0.7,
+      0.58,
+      0.41
+    ],
+    "gaussian_blur": 0,
+    "sha256": "8cbca37d1bc97e18df67d8acdcdd95af31db1bda36a583cf53ab1648dc861bd7"
+  },
+  {
+    "id": "black-label",
+    "photo": "black-label-camera.jpg",
+    "reference": "black-label-reference.png",
+    "corner_points_native_900x1200": [
+      [
+        190,
+        425
+      ],
+      [
+        710,
+        425
+      ],
+      [
+        710,
+        763
+      ],
+      [
+        190,
+        763
+      ]
+    ],
+    "reference_rgb": [
+      34,
+      35,
+      38
+    ],
+    "illumination_gains": [
+      1,
+      1,
+      1
+    ],
+    "gaussian_blur": 0,
+    "sha256": "bcb37baaf7b401f3ac21e678525cdc4119b92c8d8b3572f041a0e9267700d09a"
+  },
+  {
+    "id": "burgundy-label",
+    "photo": "burgundy-label-camera.jpg",
+    "reference": "burgundy-label-reference.png",
+    "corner_points_native_900x1200": [
+      [
+        210,
+        390
+      ],
+      [
+        740,
+        450
+      ],
+      [
+        670,
+        795
+      ],
+      [
+        180,
+        720
+      ]
+    ],
+    "reference_rgb": [
+      119,
+      31,
+      53
+    ],
+    "illumination_gains": [
+      0.86,
+      0.94,
+      0.75
+    ],
+    "gaussian_blur": 0,
+    "sha256": "09ec736ad373964b400e77304b2f6aef6657ff4cc39926ee3070aa68f89fda0d"
+  },
+  {
+    "id": "motion-blur",
+    "photo": "motion-blur-camera.jpg",
+    "reference": "motion-blur-reference.png",
+    "corner_points_native_900x1200": [
+      [
+        190,
+        425
+      ],
+      [
+        710,
+        425
+      ],
+      [
+        710,
+        763
+      ],
+      [
+        190,
+        763
+      ]
+    ],
+    "reference_rgb": [
+      232,
+      230,
+      225
+    ],
+    "illumination_gains": [
+      0.6,
+      0.59,
+      0.56
+    ],
+    "gaussian_blur": 3.2,
+    "sha256": "021291b9db221acf66974f262a6fa9a1bcf7390f17f6947e71b439e75655b855"
+  }
+]

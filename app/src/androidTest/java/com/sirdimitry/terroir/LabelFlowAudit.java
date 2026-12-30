@@ -43,6 +43,7 @@ final class LabelFlowAudit {
     }
     static void run(UiAuditRunner r,MainActivity a,String stage)throws Exception{
         check(a.getPackageName().endsWith(".qa"),"qa only");
+        if(stage.equals("lighting")){LightingAudit.run(r,a);return;}
         if(stage.equals("recovery")){
             String gold=fixture(a,0xffdfae56,"LUMINA");
             String back=fixture(a,0xff454852,"VERSO");
@@ -89,7 +90,7 @@ final class LabelFlowAudit {
             ui.setRotation(UiAutomation.ROTATION_FREEZE_0);Thread.sleep(2000);
             ui.setRotation(UiAutomation.ROTATION_UNFREEZE);
             press(r,camera,"shutter");press(r,camera,"enhance");shot(r,"editor");
-            press(r,camera,"preview");Thread.sleep(1200);press(r,camera,"cancel");
+            press(r,camera,"preview");Thread.sleep(1200);press(r,camera,"preview");press(r,camera,"cancel");
             waitFor(r,"!busy.scan");return;
         }
         if(stage.equals("restore")){
