@@ -20,9 +20,9 @@ final class Diagnostics {
     static final long DAY=86400000L;
     static final ExecutorService io=Executors.newSingleThreadExecutor();
     static final Set<String> screens=ids("shelf taste catalog scan search settings form stores add detail report");
-    static final Set<String> actions=ids("add add-catalog add-manual add-menu add-record add-scan add-search atk-help back back-camera back-gallery barcode-help bug capacity catalog catalog-more check-update check-vintages choose-city choose-code choose-language choose-store choose-vintage close-sheet compare confirm-match db-delete db-import db-license db-load db-source delete-bottle detail edit excise-photo form form-camera form-gallery github-profile gs1-check guide-choose-code guide-code guide-next guide-photo guide-step label-move-front label-role-move label-role-skip language manual-conflict-keep manual-conflict-review manual-match manual-release-open motion photo-mode product-suggestion r-detail rating-detail rating-help rating-method record refresh-cat refresh-shelf report-clear report-delete report-preview report-reset report-save report-send report-share save-bottle scan scan-camera scan-code scan-gallery scan-live scan-manual scan-search search search-all search-cat settings shelf shelf-detail source-link store-clear store-refresh stores tab taste taste-kind taste-refs-toggle taste-reset taste-search taste-suggestion unlink visual-cancel visual-record");
-    static final Set<String> tasks=ids("barcode bottleArt cachePic checkRelease deleteSource detail download image init lentaPage lentaSku lente ocr pickDb readBack report scanBarcode search status stores storesLive suggestProducts taste tasteAdvanced visualSearch web wineSensed");
-    static final Set<String> lifecycle=ids("resume pause start camera_open camera_close retry cancel photo manual torch confirmed no_result focus_ok focus_miss permission_denied");
+    static final Set<String> actions=ids("label-role-keep guide-crop draft-same draft-new draft-cancel scan-reset guide-original add add-catalog add-manual add-menu add-record add-scan add-search atk-help back back-camera back-gallery barcode-help bug capacity catalog catalog-more check-update check-vintages choose-city choose-code choose-language choose-store choose-vintage close-sheet compare confirm-match db-delete db-import db-license db-load db-source delete-bottle detail edit excise-photo form form-camera form-gallery github-profile gs1-check guide-choose-code guide-code guide-next guide-photo guide-step label-move-front label-role-move label-role-skip language manual-conflict-keep manual-conflict-review manual-match manual-release-open motion photo-mode product-suggestion r-detail rating-detail rating-help rating-method record refresh-cat refresh-shelf report-clear report-delete report-preview report-reset report-save report-send report-share save-bottle scan scan-camera scan-code scan-gallery scan-live scan-manual scan-search search search-all search-cat settings shelf shelf-detail source-link store-clear store-refresh stores tab taste taste-kind taste-refs-toggle taste-reset taste-search taste-suggestion unlink visual-cancel visual-record");
+    static final Set<String> tasks=ids("scanLabel crop labelCapture barcode bottleArt cachePic checkRelease deleteSource detail download image init lentaPage lentaSku lente ocr pickDb readBack report scanBarcode search status stores storesLive suggestProducts taste tasteAdvanced visualSearch web wineSensed");
+    static final Set<String> lifecycle=ids("label_front label_back label_accepted label_retake label_adjust label_rotate resume pause start camera_open camera_close retry cancel photo manual torch confirmed no_result focus_ok focus_miss permission_denied");
     private static Set<String> ids(String s){return new HashSet<>(Arrays.asList(s.split(" ")));}
     private static volatile File file;
     private static volatile String screen="start";
@@ -37,7 +37,8 @@ final class Diagnostics {
         event("start");
     }
     static void event(String id){
-        if("camera_open".equals(id))screen="scanner";
+        if("label_front".equals(id)||"label_back".equals(id))screen="label";
+        if("camera_open".equals(id)&&!"label".equals(screen))screen="scanner";
         if(lifecycle.contains(id))write(obj("event",id));
     }
     static void ui(String page,String action){
@@ -50,6 +51,21 @@ final class Diagnostics {
     static void task(String id,String phase,long ms){
         if(tasks.contains(id)&&Arrays.asList("start","end","error").contains(phase))
             write(obj("event","task","id",id,"phase",phase,"ms",Math.min(86400000,Math.max(0,ms))));
+    }
+    private static final Set<String> sources=ids("roskachestvo xwines lwin winesensed openfoodfacts lenta all");
+    private static final Set<String> operations=ids("lookup download import inventory refresh request");
+    private static final Set<String> results=ids("ok error partial no_match cancelled retry");
+    private static final Set<String> failures=ids("none dns connect connect_timeout read read_timeout tls http_3xx http_4xx http_5xx interrupted invalid io");
+    private static final Set<String> roles=ids("front back unknown");
+    private static final Set<String> outcomes=ids("captured cropped cancelled failed preview visible fallback missing saved derived skipped");
+    static void label(String role,String outcome,boolean front,boolean back){
+        if(roles.contains(role)&&outcomes.contains(outcome))
+            write(obj("event","label","role",role,"outcome",outcome,"front",front,"back",back));
+    }
+    static void catalog(String source,String operation,String result,int count,String failure,long ms){
+        if(sources.contains(source)&&operations.contains(operation)&&results.contains(result)&&failures.contains(failure))
+            write(obj("event","catalog","source",source,"operation",operation,"result",result,
+                      "count",Math.max(0,count),"failure",failure,"ms",Math.max(0,Math.min(ms,86400000L))));
     }
     static void frames(int frames,int hits,int rejected,long elapsed,String format){
         String safe=format.matches("(?:EAN_8|EAN_13|UPC_A|UPC_E|DATA_MATRIX|QR_CODE|EGAIS_FSM)(?: / (?:EAN_8|EAN_13|UPC_A|UPC_E|DATA_MATRIX|QR_CODE))*")?format:"none";
@@ -64,7 +80,7 @@ final class Diagnostics {
                 if(owner.matches("[A-Za-z]+"))stack.put(owner+":"+f.getLineNumber());
             }
         }
-        String kind=e instanceof IOException?"IO":e instanceof TimeoutException?"timeout":e instanceof SecurityException?"permission":e instanceof OutOfMemoryError?"memory":e instanceof IllegalArgumentException?"argument":"internal";
+        String kind=e instanceof java.net.SocketTimeoutException?"timeout":e instanceof java.net.UnknownHostException?"dns":e instanceof java.net.ConnectException?"connect":e instanceof InterruptedIOException||e instanceof InterruptedException||e instanceof CancellationException?"cancelled":e instanceof IOException?"IO":e instanceof TimeoutException?"timeout":e instanceof SecurityException?"permission":e instanceof OutOfMemoryError?"memory":e instanceof IllegalArgumentException?"argument":"internal";
         write(obj("event","error","site",Arrays.asList("camera","torch","focus","stop","release","frame","bridge","ocr","export","web").contains(site)?site:"other","kind",kind,"stack",stack));
     }
     private static void write(JSONObject item){

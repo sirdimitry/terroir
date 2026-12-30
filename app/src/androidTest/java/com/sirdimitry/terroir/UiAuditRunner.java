@@ -8,9 +8,10 @@ import org.json.*;
 import java.util.concurrent.*;
 import java.io.*;
 public class UiAuditRunner extends Instrumentation {
+    String labelStage;
     String reportStage;
     MainActivity a; boolean quick,market,releaseLive,visual,sourceLive;
-    @Override public void onCreate(Bundle b){super.onCreate(b);reportStage=b.getString("report");quick="true".equals(b.getString("quick"));market="true".equals(b.getString("market"));releaseLive="true".equals(b.getString("releaseLive"));visual="true".equals(b.getString("visual"));sourceLive="true".equals(b.getString("sourceLive"));start();}
+    @Override public void onCreate(Bundle b){super.onCreate(b);labelStage=b.getString("labels");reportStage=b.getString("report");quick="true".equals(b.getString("quick"));market="true".equals(b.getString("market"));releaseLive="true".equals(b.getString("releaseLive"));visual="true".equals(b.getString("visual"));sourceLive="true".equals(b.getString("sourceLive"));start();}
     String js(String script)throws Exception{
         CountDownLatch latch=new CountDownLatch(1);
         String[] result={null};
@@ -30,6 +31,10 @@ public class UiAuditRunner extends Instrumentation {
             String loaded="";
             for(int n=0;n<100;n++){loaded=js("typeof render==='function' && typeof DICT==='object' && !busy.init");if("true".equals(loaded))break;Thread.sleep(500);}
             if(!"true".equals(loaded))throw new RuntimeException("UI not ready");
+            if(labelStage!=null){
+                LabelFlowAudit.run(this,a,labelStage);
+                out.putString("stream","LABEL "+labelStage+" PASS");finish(Activity.RESULT_OK,out);return;
+            }
             String script;
             try(InputStream in=getContext().getAssets().open("ui-audit.js");ByteArrayOutputStream buf=new ByteArrayOutputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)buf.write(b,0,n);script=buf.toString("UTF-8");}
             if(reportStage==null)js(script);

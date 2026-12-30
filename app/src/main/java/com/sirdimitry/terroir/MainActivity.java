@@ -48,7 +48,25 @@ public class MainActivity extends Activity {
        throw new IOException("OCR");
     }
  }
+ private String labelRequest="",labelSide="unknown";
+ private void cancelled(String id,String side){
+    Diagnostics.label(side,"cancelled",false,false);
+    emit("nativeFail",id,"Отменено");
+ }
  class Bridge {
+ @JavascriptInterface public void labelState(String side,String outcome,boolean front,boolean back){
+    Diagnostics.label(side,outcome,front,back);
+ }
+ @JavascriptInterface public void labelCapture(String id,String side,String lang,String original){
+    runOnUiThread(()->{
+        try{
+            labelRequest=id;labelSide="back".equals(side)?"back":"front";
+            startActivityForResult(new Intent(MainActivity.this,LabelCameraActivity.class)
+              .putExtra("role",labelSide).putExtra("lang",lang).putExtra("original",original.isEmpty()?null:original),46);
+        }catch(Exception e){fail(id,e);}
+    });
+ }
+
  @JavascriptInterface public void traceUi(String page,String action){Diagnostics.ui(page,action);}
  @JavascriptInterface public void traceTask(String method,String phase,long ms){Diagnostics.task(method,phase,ms);}
  @JavascriptInterface public String reportDraft(){
@@ -100,8 +118,15 @@ public class MainActivity extends Activity {
    long generation=visualGeneration.incrementAndGet();visualExec.execute(()->{try{if(candidates.length()>1000000)throw new IOException("candidate limit");finish(id,VisualMatcher.rank(MainActivity.this,photo,new JSONArray(candidates),()->generation!=visualGeneration.get()));}catch(Exception|LinkageError|OutOfMemoryError ex){finish(id,new JSONObject());}finally{visualBusy.set(false);}});
  }
  @JavascriptInterface public void cancelVisual(){visualGeneration.incrementAndGet();}
- @JavascriptInterface public void readBack(String id,String url){task(id,()->{Uri u=Uri.parse(url);String name=u.getLastPathSegment();if(!"terroir.local".equals(u.getHost())||name==null||!name.matches("[0-9a-f-]+\\.jpg"))throw new IOException("Invalid local image");Bitmap image=loadBitmap(Uri.fromFile(new File(getFilesDir(),"photos/"+name)));try{progress(id,25,"OCR");String[] result=decode(image);String code=result[0],text="";try{text=timedOcr(image,!code.isEmpty(),true);}catch(Exception ignored){}if(code.isEmpty()&&!BottleReader.EGAIS.equals(result[1]))code=BottleReader.printedGtin(text);return WineStore.obj("text",text,"barcode",code);}finally{image.recycle();}});}
- @JavascriptInterface public void bottleArt(String id,String data){artExec.execute(()->{try{finish(id,resolveArt(new JSONObject(data)));}catch(Exception e){fail(id,e);}catch(OutOfMemoryError e){finish(id, new JSONObject());}});}
+ @JavascriptInterface public void scanLabel(String id,String url){
+    task(id,()->{
+        String name=Uri.parse(url).getLastPathSegment();
+        if(name==null||!name.matches("[a-f0-9-]+[.]jpg")||!url.equals("https://terroir.local/photo/"+name))throw new IOException();
+        return photo(Uri.fromFile(new File(getFilesDir(),"photos/"+name)),true,id,url);
+    });
+ }
+ @JavascriptInterface public void readBack(String id,String url){task(id,()->{Uri u=Uri.parse(url);String name=u.getLastPathSegment();if(!"terroir.local".equals(u.getHost())||name==null||!name.matches("[0-9a-f-]+\\.jpg"))throw new IOException("Invalid local image");Bitmap image=LabelProcessor.decode(MainActivity.this,Uri.fromFile(new File(getFilesDir(),"photos/"+name)));try{progress(id,25,"OCR");String[] result=decode(image);String code=result[0],text="";try{text=timedOcr(image,!code.isEmpty(),true);}catch(Exception ignored){}if(code.isEmpty()&&!BottleReader.EGAIS.equals(result[1]))code=BottleReader.printedGtin(text);return WineStore.obj("text",text,"barcode",code);}finally{image.recycle();}});}
+ @JavascriptInterface public void bottleArt(String id,String data){artExec.execute(()->{try{finish(id,resolveArt(new JSONObject(data)));}catch(Exception e){fail(id,e);}catch(OutOfMemoryError e){Diagnostics.error("bridge",e);finish(id,WineStore.obj("retryable","true"));}});}
  @JavascriptInterface public void cachePic(String id,String url){artTask(id,()->cacheCataloguePhoto(url));}
  @JavascriptInterface public void openLink(String url){runOnUiThread(()->{try{Uri u=Uri.parse(url);if(!"https".equals(u.getScheme()))return;startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}});}
  @JavascriptInterface public void pickDb(String id,String source){runOnUiThread(()->{if(!Arrays.asList(WineStore.RUS,WineStore.XW,WineStore.LWIN,WineStore.WS,WineStore.OFF).contains(source)){fail(id,new IOException("Источник"));return;}photoReq=id;pickSource=source;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);try{startActivityForResult(i,41);}catch(Exception e){fail(id,e);}});}
@@ -117,7 +142,15 @@ public class MainActivity extends Activity {
   }catch(Exception e){fail(photoReq,e);}
  }
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] grants){super.onRequestPermissionsResult(r,p,grants);if(r==73){if(grants.length>0&&grants[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)launchPhoto(true);else fail(photoReq,new IOException("Нет доступа к камере"));}}
- @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==45){if(result==RESULT_OK&&data!=null&&data.getData()!=null)Report.save(this,data.getData());return;}if(request==44){String req=liveBarcodeReq;liveBarcodeReq="";if(result==RESULT_OK&&data!=null){String fallback=data.getStringExtra("fallback");if("manual".equals(fallback)||"photo".equals(fallback)){finish(req,WineStore.obj("fallback",fallback));return;}String barcode=WineCodes.parse(data.getStringExtra("barcode"));if(!barcode.isEmpty()||BottleReader.EGAIS.equals(data.getStringExtra("codeType"))){JSONObject out=WineStore.obj("barcode",barcode,"codeType",data.getStringExtra("codeType"));try{JSONArray codes=new JSONArray(data.getStringExtra("codes"));out.put("codes",codes);}catch(Exception ignored){}finish(req,out);return;}}fail(req,new IOException("Отменено"));return;}final String id=photoReq,source=pickSource;final boolean scan=scanPicture;if(result!=RESULT_OK){fail(id,new IOException("Отменено"));return;}if(request==41){Uri uri=data==null?null:data.getData();if(uri==null){fail(id,new IOException("Файл не выбран"));return;}task(id,()->{File t=File.createTempFile("import-",".part",getCacheDir());try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(t)){if(in==null)throw new IOException("Не удалось открыть файл");byte[] b=new byte[65536];long sum=0;for(int n;(n=in.read(b))!=-1;){sum+=n;if(sum>350L*1024*1024)throw new IOException("Файл больше 350 МБ");out.write(b,0,n);}}try{db.importFile(source,t,(n,s)->progress(id,n,s));return db.status();}finally{t.delete();}});}else if(request==42||request==43){final Uri uri= request==42?Uri.fromFile(capture()):data==null?null:data.getData();if(uri==null){fail(id,new IOException("Нет изображения"));return;}task(id,()->photo(uri,scan,id));}}
+ @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==46){
+    String id=labelRequest;labelRequest="";
+    if(id.isEmpty())return;
+    if(result!=RESULT_OK||data==null){cancelled(id,labelSide);return;}
+    String fallback=data.getStringExtra("fallback");
+    if(fallback!=null){finish(id,WineStore.obj("fallback",fallback));return;}
+    Diagnostics.label(labelSide,"cropped",labelSide.equals("front"),labelSide.equals("back"));
+    finish(id,WineStore.obj("photo",data.getStringExtra("photo"),"original",data.getStringExtra("original")));return;
+ }if(request==45){if(result==RESULT_OK&&data!=null&&data.getData()!=null)Report.save(this,data.getData());return;}if(request==44){String req=liveBarcodeReq;liveBarcodeReq="";if(result==RESULT_OK&&data!=null){String fallback=data.getStringExtra("fallback");if("manual".equals(fallback)||"photo".equals(fallback)){finish(req,WineStore.obj("fallback",fallback));return;}String barcode=WineCodes.parse(data.getStringExtra("barcode"));if(!barcode.isEmpty()||BottleReader.EGAIS.equals(data.getStringExtra("codeType"))){JSONObject out=WineStore.obj("barcode",barcode,"codeType",data.getStringExtra("codeType"));try{JSONArray codes=new JSONArray(data.getStringExtra("codes"));out.put("codes",codes);}catch(Exception ignored){}finish(req,out);return;}}cancelled(req,"unknown");return;}final String id=photoReq,source=pickSource;final boolean scan=scanPicture;if(result!=RESULT_OK){cancelled(id,"unknown");return;}if(request==41){Uri uri=data==null?null:data.getData();if(uri==null){fail(id,new IOException("Файл не выбран"));return;}task(id,()->{File t=File.createTempFile("import-",".part",getCacheDir());try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(t)){if(in==null)throw new IOException("Не удалось открыть файл");byte[] b=new byte[65536];long sum=0;for(int n;(n=in.read(b))!=-1;){sum+=n;if(sum>350L*1024*1024)throw new IOException("Файл больше 350 МБ");out.write(b,0,n);}}try{db.importFile(source,t,(n,s)->progress(id,n,s));return db.status();}finally{t.delete();}});}else if(request==42||request==43){final Uri uri= request==42?Uri.fromFile(capture()):data==null?null:data.getData();if(uri==null){fail(id,new IOException("Нет изображения"));return;}task(id,()->photo(uri,scan,id));}}
  static String imageKey(String url)throws Exception{byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(url.getBytes(java.nio.charset.StandardCharsets.UTF_8));StringBuilder k=new StringBuilder();for(byte b:hash)k.append(String.format(Locale.ROOT,"%02x",b&255));return k.toString();}
  JSONObject cacheCataloguePhoto(String url)throws Exception{
     Uri u=Uri.parse(url);String h=u.getHost();if(!"https".equals(u.getScheme())||h==null||!(h.equals("rskrf.ru")||h.equals("cdn.api.lenta.com")||h.equals("images.openfoodfacts.org")))throw new IOException("Image source unavailable");
@@ -128,8 +161,29 @@ public class MainActivity extends Activity {
        synchronized(MainActivity.class){if(target.isFile()&&(target.length()<=200||corruptCache)&&!target.delete())throw new IOException("Photo cache repair failed");if(!target.isFile()&&!output.renameTo(target))throw new IOException("Photo cache write failed");}JSONObject result=WineStore.obj("photo","https://terroir.local/photo/"+fn);Bitmap cut=BottleArt.cutout(bitmap);try{if(cut!=null)result.put("art",writeArt(cut,url));}finally{if(cut!=null)cut.recycle();}return result;
     }finally{temp.delete();if(output!=null)output.delete();if(preview!=null&&preview!=bitmap)preview.recycle();if(bitmap!=null)bitmap.recycle();}
  }
+ // Gentle cylindrical foreshortening. Preserve all edges, including dark and gold paper.
+ static Bitmap labelSurface(Bitmap src){
+    float scale=Math.min(1f,768f/Math.max(src.getWidth(),src.getHeight()));
+    int w=Math.max(1,Math.round(src.getWidth()*scale)),h=Math.max(1,Math.round(src.getHeight()*scale));
+    Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+    Canvas canvas=new Canvas(out);float[] mesh=new float[33*2*2];
+    for(int row=0;row<2;row++)for(int col=0;col<=32;col++){
+        float x=col/16f-1;int i=(row*33+col)*2;
+        mesh[i]=(float)(w*.5*(1+Math.sin(x*.69)/Math.sin(.69)));
+        mesh[i+1]=h*(row==0?0:1-.029f*x*x);
+    }
+    canvas.drawBitmapMesh(src,32,1,mesh,0,null,0,new Paint(Paint.FILTER_BITMAP_FLAG|Paint.ANTI_ALIAS_FLAG));
+    Paint glaze=new Paint();
+    glaze.setShader(new LinearGradient(0,0,w,0,new int[]{0x35000000,0x08ffffff,0,0x40000000},new float[]{0,.25f,.58f,1},Shader.TileMode.CLAMP));
+    glaze.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+    canvas.drawRect(0,0,w,h,glaze);return out;
+ }
  String writeArt(Bitmap cut,String key)throws Exception{
     File dir=new File(getFilesDir(),"bottle-art");dir.mkdirs();String file=imageKey("bottle-v2|"+key)+".png";File target=new File(dir,file);
+    if(key.startsWith("label3|")&&target.exists()){
+        Bitmap probe=BitmapFactory.decodeFile(target.getPath());
+        if(probe==null)target.delete();else probe.recycle();
+    }
     if(!target.isFile()||target.length()<200){File temp=File.createTempFile("art-",".part",dir);try{try(OutputStream out=new FileOutputStream(temp)){if(!cut.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("Image encode failed");}synchronized(MainActivity.class){if(!target.isFile()&&!temp.renameTo(target))throw new IOException("Art cache write failed");}}finally{temp.delete();}}
     return "https://terroir.local/art/"+file;
  }
@@ -137,6 +191,20 @@ public class MainActivity extends Activity {
  static final String ALMA_PINOT="https://www.alma-valley.ru/img/catalog/all/S_Pinot_N.png";
  static final String ALBAI="https://felixsolisavantis.com/app/uploads/2014/09/castillo-de-albai-tempranillo.png";
  JSONObject resolveArt(JSONObject wine)throws Exception{
+    if("front".equals(wine.optString("photoRole"))&&wine.optString("photo").equals(wine.optString("labelPhoto"))&&!wine.optString("photo").isEmpty()){
+        String name=Uri.parse(wine.getString("photo")).getLastPathSegment();
+        if(name==null||!name.matches("[a-f0-9-]+[.]jpg"))return WineStore.obj("missing","true");
+        Bitmap src=null,art=null;
+        try{
+            src=LabelProcessor.decode(this,Uri.fromFile(new File(getFilesDir(),"photos/"+name)));
+            art=labelSurface(src);
+            String url=writeArt(art,"label3|"+name);
+            Diagnostics.label("front","derived",true,wine.has("backPhoto"));
+            return WineStore.obj("labelArt",url);
+        }catch(Exception ex){
+            Diagnostics.label("front","failed",true,wine.has("backPhoto"));throw ex;
+        }finally{if(src!=null)src.recycle();if(art!=null)art.recycle();}
+    }
     LinkedHashMap<String,String> sources=new LinkedHashMap<>();
     String code=WineCodes.parse(wine.optString("barcode"));
     String volume=wine.optString("volume").toLowerCase(Locale.ROOT).replace(',','.');
@@ -195,30 +263,34 @@ public class MainActivity extends Activity {
        if(original==null)continue;cut=BottleArt.cutout(original);if(cut==null)continue;
        return WineStore.obj("art",writeArt(cut,candidate.getKey()),"artSource",candidate.getValue());
     }catch(java.io.IOException transientError){if(candidate.getKey().startsWith("https://")&&!candidate.getKey().startsWith("https://terroir.local/"))retryable=true;}catch(Exception ignored){}finally{if(original!=null)original.recycle();if(cut!=null)cut.recycle();if(temp!=null)temp.delete();}}
-    // If and only if the user identified a local image as a front label, produce
-    // a separate label crop. Never paste an unverified remote packshot as a label.
-    String label=wine.optString("labelPhoto");
-    Uri uri=Uri.parse(label);String name=uri.getLastPathSegment();
-    if("terroir.local".equals(uri.getHost())&&name!=null&&name.matches("[a-f0-9-]+\\.jpg")){
-      Bitmap input=null,crop=null;try{input=loadBitmap(Uri.fromFile(new File(getFilesDir(),"photos/"+name)));crop=BottleArt.label(input);if(crop!=null){File dir=new File(getFilesDir(),"bottle-art");dir.mkdirs();String file=UUID.randomUUID()+".png";try(OutputStream out=new FileOutputStream(new File(dir,file))){crop.compress(Bitmap.CompressFormat.PNG,100,out);}return WineStore.obj("labelArt","https://terroir.local/art/"+file);}}catch(Exception ignored){}finally{if(crop!=null&&crop!=input)crop.recycle();if(input!=null)input.recycle();}
-    }
     return WineStore.obj("retryable",retryable?"true":"false","missing",sources.isEmpty()?"true":"false");
  }
  Bitmap loadBitmap(Uri u)throws Exception{BitmapFactory.Options op=new BitmapFactory.Options();op.inJustDecodeBounds=true;try(InputStream in=getContentResolver().openInputStream(u)){BitmapFactory.decodeStream(in,null,op);}int scale=1;while(Math.max(op.outWidth,op.outHeight)/scale>3200)scale*=2;op.inJustDecodeBounds=false;op.inSampleSize=Math.max(1,scale);op.inPreferredConfig=Bitmap.Config.ARGB_8888;try(InputStream in=getContentResolver().openInputStream(u)){Bitmap b=BitmapFactory.decodeStream(in,null,op);if(b==null)throw new IOException("Изображение не прочитано");return b;}}
- JSONObject photo(Uri uri,boolean scan,String req)throws Exception{
-    Bitmap b=loadBitmap(uri);
+ JSONObject photo(Uri uri,boolean scan,String req)throws Exception{return photo(uri,scan,req,null);}
+ JSONObject photo(Uri uri,boolean scan,String req,String existing)throws Exception{
+    Bitmap b=LabelProcessor.decode(this,uri);
     try{
      String bar="",codeType="",text="",labelYear="";
      if(scan){
       progress(req,20,"Читаю штрихкод");String[] decoded=decode(b);bar=decoded[0];codeType=decoded[1];
       if(!bar.isEmpty())codeType="PHOTO_GTIN";
       progress(req,50,"Распознаю этикетку");
-      try{text=timedOcr(b,!bar.isEmpty(),false);labelYear=BottleReader.contextVintage(text);String printed=BottleReader.EGAIS.equals(codeType)?"":BottleReader.printedGtin(text);if(!printed.isEmpty()&&(bar.isEmpty()||!WineCodes.lentaId(printed).isEmpty())){progress(req,100,"Готово");return WineStore.obj("photo","","barcode",printed,"codeType","OCR_GTIN","text",BottleReader.safeLabelQuery(text),"labelYear",labelYear);}text=BottleReader.safeLabelQuery(text);if(!BottleReader.meaningful(text))text="";}catch(Exception ex){text="";}
+      try{text=timedOcr(b,!bar.isEmpty(),false);labelYear=BottleReader.contextVintage(text);String printed=BottleReader.EGAIS.equals(codeType)?"":BottleReader.printedGtin(text);if(!printed.isEmpty()&&(bar.isEmpty()||!WineCodes.lentaId(printed).isEmpty())){bar=printed;codeType="OCR_GTIN";}text=BottleReader.safeLabelQuery(text);if(!BottleReader.meaningful(text))text="";}catch(Exception ex){text="";}
      }
-     File dir=new File(getFilesDir(),"photos");dir.mkdirs();String fn=UUID.randomUUID().toString()+".jpg";
-     try(OutputStream out=new FileOutputStream(new File(dir,fn))){int edge=Math.max(b.getWidth(),b.getHeight());Bitmap preview=edge>1800?Bitmap.createScaledBitmap(b,Math.max(1,b.getWidth()*1800/edge),Math.max(1,b.getHeight()*1800/edge),true):b;preview.compress(Bitmap.CompressFormat.JPEG,88,out);if(preview!=b)preview.recycle();}
-     progress(req,100,"Готово");return WineStore.obj("photo","https://terroir.local/photo/"+fn,"barcode",bar,"codeType",codeType,"text",text,"labelYear",labelYear);
+     return completePhoto(uri,req,existing,bar,codeType,text,labelYear);
     }finally{b.recycle();}
+ }
+ JSONObject completePhoto(Uri uri,String req,String existing,String bar,String codeType,String text,String labelYear)throws Exception{
+     if(existing==null){
+        File dir=new File(getFilesDir(),"photos");dir.mkdirs();
+        File file=new File(dir,UUID.randomUUID()+".jpg");
+        try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(file)){
+            byte[] buf=new byte[32768];long bytes=0;
+            for(int n;(n=in.read(buf))!=-1;){if((bytes+=n)>64L*1024*1024)throw new IOException("Image size");out.write(buf,0,n);}
+        }catch(Exception e){file.delete();throw e;}
+        existing="https://terroir.local/photo/"+file.getName();
+     }
+     progress(req,100,"Готово");return WineStore.obj("photo",existing,"barcode",bar,"codeType",codeType,"text",text,"labelYear",labelYear);
  }
  String[] decode(Bitmap b){return BottleReader.read(b);}
  String ocr(Bitmap b)throws Exception {
