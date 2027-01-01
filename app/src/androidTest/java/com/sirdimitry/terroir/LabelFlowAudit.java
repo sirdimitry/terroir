@@ -43,6 +43,7 @@ final class LabelFlowAudit {
     }
     static void run(UiAuditRunner r,MainActivity a,String stage)throws Exception{
         check(a.getPackageName().endsWith(".qa"),"qa only");
+        if(stage.equals("codes")){CodeAudit.run();return;}
         if(stage.startsWith("paper")){PaperAudit.run(r,a,stage);return;}
         if(stage.equals("lighting")){LightingAudit.run(r,a);return;}
         if(stage.equals("recovery")){

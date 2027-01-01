@@ -125,7 +125,7 @@ public class MainActivity extends Activity {
         return photo(Uri.fromFile(new File(getFilesDir(),"photos/"+name)),true,id,url);
     });
  }
- @JavascriptInterface public void readBack(String id,String url){task(id,()->{Uri u=Uri.parse(url);String name=u.getLastPathSegment();if(!"terroir.local".equals(u.getHost())||name==null||!name.matches("[0-9a-f-]+\\.jpg"))throw new IOException("Invalid local image");Bitmap image=LabelProcessor.decode(MainActivity.this,Uri.fromFile(new File(getFilesDir(),"photos/"+name)));try{progress(id,25,"OCR");String[] result=decode(image);String code=result[0],text="";try{text=timedOcr(image,!code.isEmpty(),true);}catch(Exception ignored){}if(code.isEmpty()&&!BottleReader.EGAIS.equals(result[1]))code=BottleReader.printedGtin(text);return WineStore.obj("text",text,"barcode",code);}finally{image.recycle();}});}
+ @JavascriptInterface public void readBack(String id,String url){task(id,()->{Uri u=Uri.parse(url);String name=u.getLastPathSegment();if(!"terroir.local".equals(u.getHost())||name==null||!name.matches("[0-9a-f-]+\\.jpg"))throw new IOException("Invalid local image");Bitmap image=LabelProcessor.decode(MainActivity.this,Uri.fromFile(new File(getFilesDir(),"photos/"+name)));try{progress(id,25,"OCR");String[] result=decode(image);String code=result[0],text="";try{text=timedOcr(image,!code.isEmpty(),true);}catch(Exception ignored){}if(code.isEmpty()&&!BottleReader.AMBIGUOUS.equals(result[1])&&!BottleReader.EGAIS.equals(result[1]))code=BottleReader.printedGtin(text);return WineStore.obj("text",text,"barcode",code);}finally{image.recycle();}});}
  @JavascriptInterface public void bottleArt(String id,String data){artExec.execute(()->{try{finish(id,resolveArt(new JSONObject(data)));}catch(Exception e){fail(id,e);}catch(OutOfMemoryError e){Diagnostics.error("bridge",e);finish(id,WineStore.obj("retryable","true"));}});}
  @JavascriptInterface public void cachePic(String id,String url){artTask(id,()->cacheCataloguePhoto(url));}
  @JavascriptInterface public void openLink(String url){runOnUiThread(()->{try{Uri u=Uri.parse(url);if(!"https".equals(u.getScheme()))return;startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}});}
@@ -291,7 +291,7 @@ public class MainActivity extends Activity {
       progress(req,20,"Читаю штрихкод");String[] decoded=decode(b);bar=decoded[0];codeType=decoded[1];
       if(!bar.isEmpty())codeType="PHOTO_GTIN";
       progress(req,50,"Распознаю этикетку");
-      try{text=timedOcr(b,!bar.isEmpty(),false);labelYear=BottleReader.contextVintage(text);String printed=BottleReader.EGAIS.equals(codeType)?"":BottleReader.printedGtin(text);if(!printed.isEmpty()&&(bar.isEmpty()||!WineCodes.lentaId(printed).isEmpty())){bar=printed;codeType="OCR_GTIN";}text=BottleReader.safeLabelQuery(text);if(!BottleReader.meaningful(text))text="";}catch(Exception ex){text="";}
+      try{text=timedOcr(b,!bar.isEmpty(),false);labelYear=BottleReader.contextVintage(text);String printed=!bar.isEmpty()||BottleReader.EGAIS.equals(codeType)||BottleReader.AMBIGUOUS.equals(codeType)?"":BottleReader.printedGtin(text);if(!printed.isEmpty()){bar=printed;codeType="OCR_GTIN";}text=BottleReader.safeLabelQuery(text);if(!BottleReader.meaningful(text))text="";}catch(Exception ex){text="";}
      }
      return completePhoto(uri,req,existing,bar,codeType,text,labelYear);
     }finally{b.recycle();}
