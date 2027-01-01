@@ -150,22 +150,35 @@ function shelfPackshotFailed(img){
  if(!p.querySelector('.shelf-packshot[data-ready="true"]'))p.classList.remove('packshot-ready');
 }
 function frontLabel(x){return x.photoRole==='front'&&/^https:\/\/terroir\.local\/photo\/[a-f0-9-]+\.jpg$/i.test(x.photo||'')?x.photo:''}
-function labelKey(x){return 'paper3|'+frontLabel(x)}
+function paperReady(x){return !!frontLabel(x)&&['rect','oval'].includes(x.frontPaper)}
+function labelKey(x){return 'paper4|'+(x.frontPaper||'')+'|'+frontLabel(x)}
+function outlineText(){
+ return ({ru:'Выделить этикетку',en:'Outline label',fr:'Délimiter l’étiquette',es:'Delimitar etiqueta',it:'Delinea etichetta'})[prefs.lang]||'Outline label'
+}
 function labelFailed(img){
- let next=img.dataset.next;
- if(next){
-    b.labelState('front','fallback',true,img.dataset.back==='1');
-    const row=shelf.find(x=>x.uid===img.dataset.uid);
-    if(row&&row.labelArt===img.getAttribute('href')){
-      delete row.labelArtKey;delete row.labelArt;delete row.artRetry;save();
-      shelfArtAttempts.delete(row.uid+'|'+artKey(row));
-    }
-    img.dataset.next='';img.setAttribute('href',next);return;
+ const row=shelf.find(x=>x.uid===img.dataset.uid);
+ if(row&&row.labelArt===img.getAttribute('href')){
+    delete row.labelArtKey;delete row.artRetry;save();
+    shelfArtAttempts.delete(row.uid+'|'+artKey(row));
  }
- b.labelState('front','missing',false,img.dataset.back==='1');
- let box=img.closest('.shelf-art');box.classList.add('lost-label');box.setAttribute('aria-label',captureCopy(6));
- box.querySelector('.shelf-label').textContent='!';
+ b.labelState('front','missing',true,img.dataset.back==='1');
+ const box=img.closest('.shelf-art');box.classList.add('lost-label');box.setAttribute('aria-label',outlineText());
+ const notice=box.querySelector('.shelf-label');notice.textContent='✎';notice.hidden=false;
  img.remove()
+}
+let glassSequence=0;
+function personalBottle(x,glass,sparkling,shape,photo){
+ const gradient='glass'+(++glassSequence),width=sparkling?42:36;
+ const paper=photo&&paperReady(x);
+ const overlay=paper?'<image class="paper" x="'+(30-width/2)+'" y="65" width="'+width+'" height="55" preserveAspectRatio="xMidYMid meet" href="'+e(photo)+'" data-uid="'+e(x.uid||'')+'" data-back="'+(x.backPhoto?1:0)+'" onload="b.labelState(&quot;front&quot;,&quot;visible&quot;,true,this.dataset.back===&quot;1&quot;)" onerror="labelFailed(this)"/>':'';
+ return '<div class="shelf-art personal-glass '+(paper?'with-paper':'lost-label')+'" aria-label="'+e(paper?labelText('front'):outlineText())+'">'+
+ '<svg aria-hidden="true" viewBox="0 0 60 136"><defs><linearGradient id="'+gradient+'">'+
+ '<stop stop-color="#101410"/><stop offset=".09" stop-color="'+glass+'"/><stop offset=".18" stop-color="#727865"/><stop offset=".25" stop-color="'+glass+'"/><stop offset=".62" stop-color="#22291e"/><stop offset=".85" stop-color="'+glass+'"/><stop offset="1" stop-color="#0e130d"/></linearGradient></defs>'+
+ '<path fill="url(#'+gradient+')" stroke="#121810" stroke-width=".6" d="'+shape+'"/>'+
+ '<path fill="#352522" d="M22 3h16v26H22z"/><path d="M22 6h16M22 26h16" stroke="#ae9062"/>'+
+ '<path fill="none" stroke="#fff" opacity=".29" stroke-width="1.5" stroke-linecap="round" d="M25 5v30q0 7 -6 15M16 57l-1 5"/>'+
+ '<path d="M14 126q16 4 32 0" fill="none" stroke="#10140d" stroke-width="3"/>'+overlay+
+ '</svg><span class="shelf-label" '+(paper?'hidden':'')+'>'+(paper?'':'✎')+'</span></div>'
 }
 function shelfBottleHTML(x){
  let photo=String((x.labelArtKey===artKey(x)||frontLabel(x)&&x.labelArtKey===labelKey(x))?x.labelArt||'':'');if(!/^https:\/\/terroir\.local\/art\/[a-f0-9-]+\.png$/i.test(photo))photo='';
@@ -173,11 +186,7 @@ function shelfBottleHTML(x){
  const name='';const sparkling=/sparkling|champagne|igrist|\u0438\u0433\u0440\u0438\u0441\u0442/.test(k);const shape=sparkling?'M22 3h16v30c0 11 8 18 13 32l3 52c0 11-4 15-12 15H18c-8 0-12-4-12-15l3-52c5-14 13-21 13-32Z':'M23 3h14v33c0 11 7 11 11 24l2 58c0 11-2 14-9 14H19c-7 0-9-3-9-14l2-58c4-13 11-13 11-24Z';
  let result='<div class="shelf-art"><svg aria-hidden="true" viewBox="0 0 60 136"><path fill="'+glass+'" stroke="#34392c" stroke-width=".6" d="'+shape+'"/><path fill="#252a26" d="M23 3h14v30H23Z"/><path fill="#f1e4c9" d="M13 70h34v42H13Z"/><path fill="none" stroke="#fff" opacity=".21" stroke-width="3" stroke-linecap="round" d="M17 60v59"/></svg><span class="shelf-label">'+(photo?'<img loading="lazy" src="'+e(photo)+'" alt="" onerror="this.remove()">':e(name))+'</span>';
  const front=frontLabel(x);
- if(front||photo&&!(x.backPhoto&&x.photoRole!=='front')){
-   const src=photo||front, width=sparkling?40:34;
-   const overlay='<image class="paper" x="'+(30-width/2)+'" y="67" width="'+width+'" height="48" preserveAspectRatio="xMidYMid meet" href="'+e(src)+'" data-uid="'+e(x.uid||'')+'" data-back="'+(x.backPhoto?1:0)+'" data-next="'+e(photo&&front||'')+'" onload="b.labelState(&quot;front&quot;,&quot;visible&quot;,true,this.dataset.back===&quot;1&quot;)" onerror="labelFailed(this)"/>';
-   return result.slice(0,result.indexOf('<path fill="#f1e4c9"')).replace('class="shelf-art"','class="shelf-art with-paper"')+overlay+'</svg><span class="shelf-label"></span></div>';
- }
+ if(front)return personalBottle(x,glass,sparkling,shape,x.labelArtKey===labelKey(x)?photo:'');
  const backups=shelfCataloguePhotos(x);if(backups.length){const source=backups.shift();result+='<img class="shelf-packshot catalog-fallback" alt="" loading="lazy" src="'+e(source)+'" data-next="'+e(JSON.stringify(backups))+'" onload="shelfPackshotLoaded(this)" onerror="shelfPackshotFailed(this)">';}
  if((x.artKey===artKey(x)||x.artKey===[x.barcode||'',x.photo||'',x.year||'',x.volume||'',labelPhotoFor(x)||'',x.linked?.id||x.id||''].join('|')||x.artKey===artKey(x).split('|').slice(0,4).join('|'))&&/^https:\/\/terroir\.local\/art\/[a-f0-9-]+\.png$/i.test(x.art||''))result+='<img class="shelf-packshot cutout" alt="" loading="lazy" src="'+e(x.art)+'" onload="shelfPackshotLoaded(this)" onerror="shelfPackshotFailed(this)">';
  return result+'</div>';
@@ -193,13 +202,14 @@ function ensureShelfArt(visible,networkRestored=false){
  let jobs=[];try{jobs=JSON.parse(b.outstandingShelfJobs()||'[]')}catch(_){}
  for(const row of visible){if(!row.uid||(!row.barcode&&!row.photo&&!row.id&&!row.linked?.id&&!labelPhotoFor(row)))continue;
   const key=artKey(row),uid=row.uid,attempt=uid+'|'+key,now=Date.now();
+  if(frontLabel(row)&&!paperReady(row))continue;
   if(frontLabel(row)?row.labelArt&&row.labelArtKey===labelKey(row):row.art&&(row.artKey===key||row.artKey===[row.barcode||'',row.photo||'',row.year||'',row.volume||'',labelPhotoFor(row)||'',row.linked?.id||row.id||''].join('|'))||row.labelArt&&row.labelArtKey===key)continue;
   if(artInFlight.has(attempt)||jobs.some(j=>j.uid===uid&&j.photoState==='pending'&&!j.attempts&&j.photoUrl===row.photo))continue;
-  let previous=row.artRetry?.policy===(frontLabel(row)?'paper3':'catalog-fallback-v1')?row.artRetry:{},same=previous.key===key;
+  let previous=row.artRetry?.policy===(frontLabel(row)?'paper4':'catalog-fallback-v1')?row.artRetry:{},same=previous.key===key;
   if(!shouldRetryArt(previous,key,now,networkRestored,stats.lenta?.updated))continue;
   if(!same&&shelfArtAttempts.has(attempt)&&!networkRestored)continue;
   shelfArtAttempts.add(attempt);artInFlight.add(attempt);
-  const markFailure=(retryable,missing)=>{let x=shelf.find(x=>x.uid===uid);if(!x||artKey(x)!==key)return;let n=same?Number(previous.count||0)+1:1;x.artRetry={policy:frontLabel(x)?'paper3':'catalog-fallback-v1',key,count:n,nextAt:Date.now()+Math.min(3600000,15000*Math.pow(2,Math.min(8,n-1))),final:!retryable,missing:!!missing,catalogRevision:String(stats.lenta?.updated||'')};save()};
+  const markFailure=(retryable,missing)=>{let x=shelf.find(x=>x.uid===uid);if(!x||artKey(x)!==key)return;let n=same?Number(previous.count||0)+1:1;x.artRetry={policy:frontLabel(x)?'paper4':'catalog-fallback-v1',key,count:n,nextAt:Date.now()+Math.min(3600000,15000*Math.pow(2,Math.min(8,n-1))),final:!retryable,missing:!!missing,catalogRevision:String(stats.lenta?.updated||'')};save()};
   call('bottleArt',JSON.stringify({...row,labelPhoto:labelPhotoFor(row)})).then(result=>{
    const x=shelf.find(x=>x.uid===uid);if(!x||artKey(x)!==key)return;
    const sku=x.source==='lenta'?x.id||x.linked?.id:x.linked?.id,remote=exactLentaPhoto(result?.catalogPhoto,sku);
@@ -303,7 +313,7 @@ function scanSides(d){
  for(let side of ['front','back']){
    let active=d.photoRole===side||(!d.photoRole&&side==='front');
    let photo=d[side+'Photo']||(active?d.photo:'');
-   if(photo)out[side]={photo,original:d[side+'Original']||(active&&d.original)||photo,text:d[side+'Text']??(active?(d.ocrText??d.text):'')};
+   if(photo)out[side]={photo,paper:d[side+'Paper']||'',original:d[side+'Original']||(active&&d.original)||photo,text:d[side+'Text']??(active?(d.ocrText??d.text):'')};
  }
  return out
 }
@@ -414,7 +424,7 @@ function applyScanLabel(target,scan){
  const sides=scanSides(scan);
  if(sides.front){
    if(target.source==='lenta'&&target.photo&&!target.catalogPhoto)target.catalogPhoto=target.photo;
-   Object.assign(target,{photo:sides.front.photo,photoRole:'front',frontText:sides.front.text,frontOriginal:sides.front.original});
+   Object.assign(target,{photo:sides.front.photo,photoRole:'front',frontText:sides.front.text,frontOriginal:sides.front.original,frontPaper:sides.front.paper});
  }
  if(sides.back){
    Object.assign(target,{backPhoto:sides.back.photo,backOriginal:sides.back.original,backText:sides.back.text,backRole:'back'});
@@ -482,11 +492,11 @@ async function acceptScanPhoto(r,run,approved=false){
  }
  if(run!==scanRun)return;
  let side=r.photoRole||'front',sides=scanSides(scanData);
- sides[side]={photo:r.photo,original:r.original||r.photo,text:String(r.text||'')};
+ sides[side]={photo:r.photo,paper:r.paper||'',original:r.original||r.photo,text:String(r.text||'')};
  let barcode=r.barcode||scanData.barcode||'';
  scanData={...r,barcode,photoCode:barcode,ocrText:sides[side].text,photoRole:side};
  for(let [role,item] of Object.entries(sides)){
-    scanData[role+'Photo']=item.photo;scanData[role+'Original']=item.original;scanData[role+'Text']=item.text;
+    scanData[role+'Paper']=item.paper;scanData[role+'Photo']=item.photo;scanData[role+'Original']=item.original;scanData[role+'Text']=item.text;
  }
  scanConflicts=[];logLabel(side,'captured',scanData);scanSnapshot=null;visualSnapshot=null;if(tab==='scan')renderScan();
  if(r.barcode&&!['OCR_GTIN','PHOTO_GTIN'].includes(r.codeType)&&/^\d{8,14}$/.test(r.barcode)){if(tab==='scan')await scanLookup(true);return}
@@ -579,7 +589,7 @@ async function scanLookup(code){
 function renderSearch(){show(btn('← Назад','back','','quiet')+headline('Справочники')+'<input id="searchq" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="product-suggest-searchq" placeholder="Название или штрихкод" value="'+e(searchQuery)+'"><div id="product-suggest-searchq" class="taste-suggest product-suggest" role="listbox" hidden></div><div style="margin-top:8px">'+btn('Сверить','search-all','','primary')+'</div><div id="all-results"></div>');if(searchResult)$('#all-results').innerHTML=searchResult.items.length?listHTML(searchResult.items):'<p>Нет совпадений.</p>'}
 async function fillSearch(){let q=$('#searchq').value.trim();searchQuery=q;const run=++searchRun;if(!q){searchResult=null;$('#all-results').innerHTML='<p class="smalltext">Введи производителя, сорт или штрихкод.</p>';return}try{let a=await call('search','',q,100);if(run!==searchRun)return;searchResult={query:q,items:a};if(tab==='search'&&$('#all-results')&&$('#searchq').value.trim()===q)$('#all-results').innerHTML=a.length?listHTML(a):'<p>Нет совпадений.</p>'}catch(ex){toast(ex.message)}}
 function representativeArt(o){if(o.year||o.artSource!=='https://www.alma-valley.ru/S_Pinot_N.html')return '';const note={ru:'\u0424\u043e\u0442\u043e \u043f\u0440\u043e\u0438\u0437\u0432\u043e\u0434\u0438\u0442\u0435\u043b\u044f; \u0433\u043e\u0434 \u0432\u0430\u0448\u0435\u0439 \u0431\u0443\u0442\u044b\u043b\u043a\u0438 \u043d\u0435 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043d.',en:'Producer photo; your bottle vintage is unconfirmed.',fr:'Photo du producteur; annee non confirmee.',es:'Foto del productor; cosecha sin confirmar.',it:'Foto del produttore; annata non confermata.'};return '<p class="smalltext">'+e(note[prefs.lang]||note.en)+'</p>'}
-function renderDetail(){let o=current||{};let local=!!o.uid;let linked=o.linked;show(btn('← Назад','back','','quiet')+'<div class="hero">'+(local?shelfBottleHTML(o):pic(o))+'<div><div class="eyebrow">'+e(local?'МОЯ КОЛЛЕКЦИЯ':sourceNames[o.source]||'СПРАВОЧНИК')+'</div><h1 style="margin-top:10px">'+e(shownName(o))+'</h1>'+representativeArt(o)+'<p class="smalltext">'+e([o.brand,o.country,o.region].filter(Boolean).join(' · '))+'</p>'+(!local&&o.source==='lenta'?'<h2>'+e(money(o.price)||'Цена не указана')+'</h2><p class="smalltext">Цена поставщика · '+e(dt(o.seen))+'</p><p class="'+stockClass(o)+'">'+e(stockLabel(o))+'</p>':'')+'</div></div><div class="detail">'+[['Сорт',grapesText(o.grapes)],['Тип',o.kind],['Сладость',o.sweetness],['Крепость',String(o.abv??'').trim()?o.abv+'%':''],['Насыщенность',o.body],['Кислотность',o.acidity],['Состав',o.elaborate],['Сочетания с едой',o.pairing],['Урожай',o.year],['Объём',o.volume],['Штрихкод',o.barcode],['Моя оценка',local?o.myRating:''],['Мои заметки',local?o.notes:'']].filter(x=>x[1]).map(([a,v])=>'<div class="line"><span>'+a+'</span><span>'+e(v)+'</span></div>').join('')+'</div>'+(o.rating&&ratingCompatible(o)?'<div class="line detail-rating"><span>Оценка источника</span>'+ratingButton(o,0,true)+'</div>':'')+(local&&frontLabel(o)?'<details class="quiet-details"><summary>'+e(labelText('front'))+'</summary><img class="photoPreview" src="'+e(o.photo)+'" alt="'+e(labelText('front'))+'" onerror="this.replaceWith(captureCopy(6))"></details>':local&&o.backPhoto?'<div class="notice">'+e(labelText('front'))+' · '+captureCopy(5)+' '+btn(guideCopy('retake'),'edit','','small')+'</div>':'')+(o.backPhoto?'<div class="rule"></div><h3>'+e(labelText('back'))+'</h3><img class="photoPreview" src="'+e(o.backPhoto)+'" alt="'+e(labelText('back'))+'" onerror="this.replaceWith(captureCopy(6))">'+(o.backText?'<details><summary>\u0422\u0435\u043a\u0441\u0442 \u044d\u0442\u0438\u043a\u0435\u0442\u043a\u0438</summary><p class="noteBlock">'+e(o.backText)+'</p></details>':''):'')+(o.description?'<p class="noteBlock">'+e(o.description)+'</p>':'')+(o.source==='roskachestvo'&&!o.description&&ratingCompatible(o)?btn('Загрузить карточку Роскачества','r-detail','','small'):'')+(o.link?'<p>'+btn('Источник данных','source-link','','small')+'</p>':'')+(local?'<div class="priceNote">'+(shelfPrice(o)?'В Ленте: '+e(money(linked.price))+' · '+e(dt(linked.seen))+'<br>'+e(prefs.address)+(shelfPriceOld(o)?'<br><small>'+e(catalogText('oldPrice'))+'</small>':''):'В Ленте: точного совпадения нет')+'</div><div class="row wrap">'+btn('Изменить','edit','','primary')+btn('Сверить с Лентой','compare')+btn('Удалить','delete-bottle','','small danger')+'</div>':'<div class="rule"></div><button class="primary" style="width:100%" data-act="add-record">Добавить на полку</button>')+'<div id="detail-extra"></div>')}
+function renderDetail(){let o=current||{};let local=!!o.uid;let linked=o.linked;show(btn('← Назад','back','','quiet')+'<div class="hero">'+(local?shelfBottleHTML(o):pic(o))+'<div><div class="eyebrow">'+e(local?'МОЯ КОЛЛЕКЦИЯ':sourceNames[o.source]||'СПРАВОЧНИК')+'</div><h1 style="margin-top:10px">'+e(shownName(o))+'</h1>'+representativeArt(o)+'<p class="smalltext">'+e([o.brand,o.country,o.region].filter(Boolean).join(' · '))+'</p>'+(!local&&o.source==='lenta'?'<h2>'+e(money(o.price)||'Цена не указана')+'</h2><p class="smalltext">Цена поставщика · '+e(dt(o.seen))+'</p><p class="'+stockClass(o)+'">'+e(stockLabel(o))+'</p>':'')+'</div></div><div class="detail">'+[['Сорт',grapesText(o.grapes)],['Тип',o.kind],['Сладость',o.sweetness],['Крепость',String(o.abv??'').trim()?o.abv+'%':''],['Насыщенность',o.body],['Кислотность',o.acidity],['Состав',o.elaborate],['Сочетания с едой',o.pairing],['Урожай',o.year],['Объём',o.volume],['Штрихкод',o.barcode],['Моя оценка',local?o.myRating:''],['Мои заметки',local?o.notes:'']].filter(x=>x[1]).map(([a,v])=>'<div class="line"><span>'+a+'</span><span>'+e(v)+'</span></div>').join('')+'</div>'+(o.rating&&ratingCompatible(o)?'<div class="line detail-rating"><span>Оценка источника</span>'+ratingButton(o,0,true)+'</div>':'')+(local&&frontLabel(o)?'<div class="row wrap">'+btn(outlineText(),'paper-repair','','small')+'</div><details class="quiet-details"><summary>'+e(labelText('front'))+'</summary><img class="photoPreview" src="'+e(o.photo)+'" alt="'+e(labelText('front'))+'" onerror="this.replaceWith(captureCopy(6))"></details>':local&&o.backPhoto?'<div class="notice">'+e(labelText('front'))+' · '+captureCopy(5)+' '+btn(guideCopy('retake'),'edit','','small')+'</div>':'')+(o.backPhoto?'<div class="rule"></div><h3>'+e(labelText('back'))+'</h3><img class="photoPreview" src="'+e(o.backPhoto)+'" alt="'+e(labelText('back'))+'" onerror="this.replaceWith(captureCopy(6))">'+(o.backText?'<details><summary>\u0422\u0435\u043a\u0441\u0442 \u044d\u0442\u0438\u043a\u0435\u0442\u043a\u0438</summary><p class="noteBlock">'+e(o.backText)+'</p></details>':''):'')+(o.description?'<p class="noteBlock">'+e(o.description)+'</p>':'')+(o.source==='roskachestvo'&&!o.description&&ratingCompatible(o)?btn('Загрузить карточку Роскачества','r-detail','','small'):'')+(o.link?'<p>'+btn('Источник данных','source-link','','small')+'</p>':'')+(local?'<div class="priceNote">'+(shelfPrice(o)?'В Ленте: '+e(money(linked.price))+' · '+e(dt(linked.seen))+'<br>'+e(prefs.address)+(shelfPriceOld(o)?'<br><small>'+e(catalogText('oldPrice'))+'</small>':''):'В Ленте: точного совпадения нет')+'</div><div class="row wrap">'+btn('Изменить','edit','','primary')+btn('Сверить с Лентой','compare')+btn('Удалить','delete-bottle','','small danger')+'</div>':'<div class="rule"></div><button class="primary" style="width:100%" data-act="add-record">Добавить на полку</button>')+'<div id="detail-extra"></div>')}
 function openRecord(i,approved=false,chosen=null){if(!approved&&tab==='scan'&&scanData.photo){const row=records[i];return decideDraft(row.barcode,()=>openRecord(i,true,row))}rememberScreen();history.push(snapshotScreen());current=Object.assign({},chosen||records[i]);navigationGeneration++;if(tab==='scan'&&scanData.photo)applyScanLabel(current,scanData);tab='detail';render()}
 const enrichmentFields=['brand','grapes','country','region','year','volume','kind','abv','sweetness','body','acidity','pairing','elaborate','description','photo','barcode'];
 function enrichKey(o){return [o.name,o.barcode,o.year,o.volume,o.kind].map(x=>String(x||'')).join('|')}
@@ -744,7 +754,7 @@ function sideReview(f,scan=false){
 function moveLegacyFront(){
  let f=readForm();if(!f.backPhoto||frontLabel(f)){toast(guideCopy('occupied'));return}
  if(f.photo&&!f.catalogPhoto)f.catalogPhoto=f.photo;
- f.photo=f.backPhoto;f.frontOriginal=f.backOriginal||f.photo;f.photoRole='front';f.frontText=f.backText||'';
+ delete f.frontPaper;f.photo=f.backPhoto;f.frontOriginal=f.backOriginal||f.photo;f.photoRole='front';f.frontText=f.backText||'';
  delete f.backOriginal;delete f.backPhoto;delete f.backRoleSuggestion;delete f.backRole;f.guideStep=0;renderForm()
 }
 function labelGuide(f){
@@ -754,6 +764,7 @@ function labelGuide(f){
  (preview?'<img class="guide-preview photoPreview" src="'+e(preview)+'" alt="'+e(labelText(steps[n]))+'">':n===2&&f.barcode?'<p class="guide-code-value">'+e(f.barcode)+'</p>':'')+
  '<div class="row wrap">'+(n===2?btn(guideCopy('readCode'),'guide-code','','small'):btn(preview?guideCopy('retake'):labelText('camera'),'guide-photo','camera','small')+btn(preview?guideCopy('replace'):labelText('gallery'),'guide-photo','gallery','small'))+
  btn(have[n]?guideCopy('next'):labelText('skip'),'guide-next','','quiet small')+'</div>'+
+ (n===0&&frontLabel(f)&&!paperReady(f)?btn(outlineText(),'guide-crop','front','small'):'')+
  (n===1&&f.backPhoto?btn(labelText('moveFront'),'label-move-front','','quiet small'):'')+'</div>':'<small>'+e(labelText('done'))+'</small>')+
  '<div id="progress-photo">'+(busy.photo?progressHTML('photo'):'')+'</div><div id="progress-back">'+(busy.back?progressHTML('back'):'')+'</div></div>';
 }
@@ -762,7 +773,7 @@ function installLabelPhoto(form,slot,target,pic,info){
  if(tab!=='form'||pendingForm!==form)return;
  readForm();let key=target==='front'?'photo':'backPhoto';
  form[key]=pic.photo;form[target+'Original']=pic.original||pic.photo;
- if(target==='front'){delete form.labelArt;delete form.labelArtKey;delete form.artRetry}
+ if(target==='front'){form.frontPaper=slot==='front'?pic.paper||'':'';delete form.labelArt;delete form.labelArtKey;delete form.artRetry}
  else form.backRole='back';
  if(target==='front'){
    form.photoRole='front';form.frontText=info.text||'';recordEvidence(form,'year',visualYear(form.frontText),'label');setYearFromLabel(form,visualYear(form.frontText));
@@ -795,9 +806,15 @@ async function captureLabel(slot,cam,original=''){
  const form=readForm(),run=++formCaptureRun,key=slot==='front'?'photo':'back';pendingLabelRole=null;formCodeChoice=null;
  let pic=await getLabel(slot,key,cam,original);
  if(tab!=='form'||pendingForm!==form||run!==formCaptureRun||!pic.photo)return;
- let info={};try{info=await tracked('readBack',key,pic.photo)}catch(_){}
+ let info={};if(!(original&&slot==='front'&&pic.original===original))try{info=await tracked('readBack',key,pic.photo)}catch(_){}
  if(tab!=='form'||pendingForm!==form||run!==formCaptureRun)return;
  let role=labelRole(info.text,info.barcode);
+ if(original&&slot==='front'&&pic.original===original){
+   form.frontOriginal=original;
+   form.photo=pic.photo;form.frontPaper=pic.paper||'';form.guideStep=0;
+   delete form.labelArt;delete form.labelArtKey;delete form.artRetry;
+   renderForm();return
+ }
  if(!original&&role!=='unknown'&&role!==slot){renderRoleDecision(form,slot,role,pic,info);return;}
  installLabelPhoto(form,slot,slot,pic,info);
 }
@@ -930,6 +947,7 @@ case'check-update':await checkUpdates();break;case'manual-release-open':{const u
 case'capacity':prefs.capacity=v==='all'?'all':+v;savePrefs();renderShelf();break;case'add-menu':push('add');break;case'add-manual':makeForm({});break;case'add-scan':setTab('scan');break;case'add-catalog':setTab('catalog');break;case'add-search':push('search');break;
 case'shelf-detail':{rememberScreen();history.push(snapshotScreen());current=shelf[+v];navigationGeneration++;tab='detail';render();break}case'visual-cancel':scanRun++;if(typeof b.cancelVisual==='function')b.cancelVisual();visualSnapshot=null;if(tab==='scan')renderScan();break;case'manual-conflict-keep':await confirmManualConflict(true);break;case'manual-conflict-review':await confirmManualConflict(false);break;case'check-vintages':await checkVintages();break;case'choose-vintage':chooseVintage(v);break;case'visual-record':{let row=visualSnapshot?.items?.[+v];if(row)decideDraft(row.barcode,()=>{let selected=visualDraft(row,scanData);makeForm(selected.draft);if(selected.conflict)toast(visualText('conflict'))});break;}case'record':openRecord(+v);break;case'edit':makeForm(current);break;case'add-record':makeForm(current);break;case'save-bottle':await saveBottle();break;case'delete-bottle':if(confirm('Убрать эту бутылку из своей полки?')){shelf=shelf.filter(x=>x.uid!==current.uid);save();setTab('shelf')}break;
 case'label-role-keep':{const c=pendingLabelRole;closeSheet(true);pendingLabelRole=null;if(c&&c.run===formCaptureRun)installLabelPhoto(c.form,c.slot,c.slot,c.pic,c.info);break}
+case'paper-repair':{const item=current;makeForm({...item,guideStep:0});await captureLabel('front',true,item.frontOriginal||item.photo);break}
 case'guide-crop':{const f=readForm();await captureLabel(v,true,f[v+'Original']||(v==='front'?f.photo:f.backPhoto));break}
 case'guide-original':{const f=readForm();sheet('<img class="original-label" src="'+e(f[v+'Original']||(v==='front'?f.photo:f.backPhoto))+'" alt="'+labelText(v)+'" onerror="this.replaceWith(captureCopy(6))">'+btn(guideCopy('cancel'),'close-sheet'));break}
 case'scan-reset':if(confirm(captureCopy(9)+'?')){scanRun++;scanConflicts=[];scanData={};scanSnapshot=visualSnapshot=null;renderScan()}break;

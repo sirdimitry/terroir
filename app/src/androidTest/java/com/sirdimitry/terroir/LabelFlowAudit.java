@@ -43,11 +43,12 @@ final class LabelFlowAudit {
     }
     static void run(UiAuditRunner r,MainActivity a,String stage)throws Exception{
         check(a.getPackageName().endsWith(".qa"),"qa only");
+        if(stage.startsWith("paper")){PaperAudit.run(r,a,stage);return;}
         if(stage.equals("lighting")){LightingAudit.run(r,a);return;}
         if(stage.equals("recovery")){
             String gold=fixture(a,0xffdfae56,"LUMINA");
             String back=fixture(a,0xff454852,"VERSO");
-            JSONObject item=new JSONObject().put("photo",gold).put("photoRole","front").put("labelPhoto",gold).put("backPhoto",back);
+            JSONObject item=new JSONObject().put("photo",gold).put("photoRole","front").put("frontPaper","rect").put("labelPhoto",gold).put("backPhoto",back);
             String url=a.resolveArt(item).getString("labelArt");
             File art=new File(new File(a.getFilesDir(),"bottle-art"),android.net.Uri.parse(url).getLastPathSegment());
             try(FileOutputStream broken=new FileOutputStream(art)){broken.write(new byte[512]);}
@@ -57,7 +58,7 @@ final class LabelFlowAudit {
             check(Color.alpha(repaired.getPixel(0,repaired.getHeight()-1))==0&&Color.alpha(repaired.getPixel(310,repaired.getHeight()-2))>240,"curvature");
             repaired.recycle();
             r.js("window.fixture="+item.toString()+";window.broken={...fixture,labelArt:'https://terroir.local/art/abcd.png',labelArtKey:labelKey(fixture)};setTab('scan');$('#main').innerHTML=shelfBottleHTML(broken);true");
-            waitFor(r,"$('.paper')?.getAttribute('href')===fixture.photo");
+            waitFor(r,"$('.lost-label')&&!$('.paper')");
             r.js("$('#main').innerHTML=shelfBottleHTML({photoRole:'front',photo:'https://terroir.local/photo/abcd.jpg'});true");
             waitFor(r,"$('.lost-label')");
             check("true".equals(r.js("!shelfBottleHTML({backPhoto:fixture.backPhoto,backRole:'back',backText:'Chardonnay 2020'}).includes(fixture.backPhoto)")),"back used as front");
@@ -94,10 +95,11 @@ final class LabelFlowAudit {
             waitFor(r,"!busy.scan");return;
         }
         if(stage.equals("restore")){
-            r.js("window.shelfForeground=false;setTab('shelf');window.sample=shelf.filter(x=>x.frontOriginal&&x.backOriginal).at(-1);true");
+            r.js("window.shelfForeground=false;setTab('shelf');window.sample=shelf.filter(x=>x.frontOriginal&&x.backOriginal&&x.frontPaper).at(-1);true");
             waitFor(r,"sample?.labelArt&&sample?.frontOriginal&&sample?.backOriginal");
             JSONObject item=new JSONObject(r.js("sample"));
             Bitmap photo=BitmapFactory.decodeFile(LabelProcessor.local(a,item.getString("frontOriginal")).getPath());
+            check(photo!=null,"missing saved front original");
             check(Color.red(photo.getPixel(180,400))>200&&Color.blue(photo.getPixel(180,400))<130,"gold original");
             check(!item.getString("backPhoto").equals(item.getString("photo")),"separate sides");
             for(int n:new int[]{10,20,30,50}){
@@ -123,7 +125,7 @@ final class LabelFlowAudit {
         String stem="2"+String.format(java.util.Locale.ROOT,"%011d",System.currentTimeMillis()%100000000000L);
         int digit=0;while(!WineCodes.valid(stem+digit))digit++;
         r.js("window.testCode='"+stem+digit+"';true");
-        r.js("window.qaFront='"+front+"';window.qaBack='"+back+"';window.qaTracked=tracked;window.qaLookup=scanLookup;window.qaResult={barcode:testCode,codeType:'EAN_13'};tracked=async(m,...args)=>m==='scanBarcode'?qaResult:m==='labelCapture'?{photo:args[1]==='front'?qaFront:qaBack,original:args[1]==='front'?qaFront:qaBack}:m==='scanLabel'?{barcode:testCode,codeType:'OCR_GTIN',text:'LUMINA'}:m==='readBack'?{text:'Contains sulphites 0.0% Vol'}:qaTracked(m,...args);scanLookup=async()=>{};scanData={};renderScan();$('[data-act=scan-camera]').click();true");
+        r.js("window.qaFront='"+front+"';window.qaBack='"+back+"';window.qaTracked=tracked;window.qaLookup=scanLookup;window.qaResult={barcode:testCode,codeType:'EAN_13'};tracked=async(m,...args)=>m==='scanBarcode'?qaResult:m==='labelCapture'?{paper:'rect',photo:args[1]==='front'?qaFront:qaBack,original:args[1]==='front'?qaFront:qaBack}:m==='scanLabel'?{barcode:testCode,codeType:'OCR_GTIN',text:'LUMINA'}:m==='readBack'?{text:'Contains sulphites 0.0% Vol'}:qaTracked(m,...args);scanLookup=async()=>{};scanData={};renderScan();$('[data-act=scan-camera]').click();true");
         waitFor(r,"scanData.photo===qaFront");
         r.js("$('[data-act=scan-live]').click();true");
         waitFor(r,"scanData.codeType==='EAN_13'&&scanData.photo===qaFront&&scanData.ocrText==='LUMINA'");

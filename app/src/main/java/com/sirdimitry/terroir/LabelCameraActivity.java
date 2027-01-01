@@ -31,7 +31,57 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
     private Bitmap source,proof;
     private Camera camera;
     private boolean ready,active,working,shooting,light,back;
-    private boolean enhance=true,compare;
+    private boolean enhance=true,compare,oval,selected,restoring;
+    private static float[] inset(){return new float[]{.18f,.31f,.82f,.31f,.82f,.73f,.18f,.73f};}
+    private String outlineHint(){
+        return selected?tr("Проверь края бумаги и надписи","Check paper edges and lettering","Vérifiez les bords et le texte","Revisa bordes y texto","Controlla bordi e testo"):
+            tr("Коснись бумаги или подвинь углы. Убери из рамки стекло и руки.",
+               "Tap the paper or drag the corners. Exclude glass and hands.",
+               "Touchez le papier ou déplacez les coins. Évitez le verre et les mains.",
+               "Toca la etiqueta o mueve las esquinas. Excluye el vidrio y las manos.",
+               "Tocca la carta o sposta gli angoli. Escludi vetro e mani.");
+    }
+    private void rotateSelection(){
+        float[] rotated=new float[8];
+        for(int i=0;i<8;i+=2){rotated[(i+2)%8]=1-quad[i+1];rotated[(i+3)%8]=quad[i];}
+        quad=rotated;
+    }
+    private void disableActions(){
+        for(int i=0;i<controls.getChildCount();i++){
+            LinearLayout row=(LinearLayout)controls.getChildAt(i);
+            for(int k=0;k<row.getChildCount();k++){
+                View action=row.getChildAt(k);
+                if(action instanceof Button){
+                    action.setEnabled(false);action.setAlpha(.45f);
+                }
+            }
+        }
+    }
+    private void locate(float x,float y){
+        if(back||working)return;
+        float u=x,v=y;
+        for(int i=0;x>=0&&i<turns;i++){float old=u;u=v;v=1-old;}
+        final float tx=u,ty=v;
+        working=true;status.setText("…");Bitmap image=source;
+        disableActions();
+        worker.execute(()->{
+            PaperOutline candidate=null;
+            try{candidate=PaperOutline.detect(this,image,tx,ty);}
+            catch(RuntimeException|OutOfMemoryError ex){Diagnostics.error("camera",ex);}
+            PaperOutline found=candidate;
+            main.post(()->{
+                if(isDestroyed()||isFinishing())return;
+                working=false;
+                if(found!=null){quad=found.corners;for(int i=0;i<turns;i++)rotateSelection();oval=found.oval;selected=true;}
+                else if(x>=0){
+                    float cx=Math.max(.31f,Math.min(.69f,x)),cy=Math.max(.2f,Math.min(.8f,y));
+                    quad=new float[]{cx-.3f,cy-.19f,cx+.3f,cy-.19f,cx+.3f,cy+.19f,cx-.3f,cy+.19f,cx-.3f,cy+.19f};
+                    selected=false;
+                }
+                guide.invalidate();controls();status.setText(outlineHint());
+            });
+        });
+    }
     private int warmth,brightness;
     private int lang,turns,session;
     private String original;
@@ -95,11 +145,14 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
         button(actions,"compare",compare?tr("После","After","Après","Después","Dopo"):tr("До","Before","Avant","Antes","Prima"),false,()->{
             compare=!compare;render(false);
         });
-        Button accept=button(actions,"accept",tr("Готово","Apply","Valider","Aplicar","Applica"),true,()->render(true));
-        accept.setEnabled(!compare);accept.setAlpha(compare?.4f:1f);
+        Button accept=button(actions,"accept",tr("Готово","Apply","Valider","Aplicar","Applica"),true,()->{
+            if(!back&&!selected){compare=false;discardProof();controls();status.setText(outlineHint());return;}
+            render(true);
+        });
+        accept.setEnabled(!compare&&(back||selected));accept.setAlpha(accept.isEnabled()?1f:.4f);
         String hint=compare?tr("До коррекции","Before correction","Avant correction","Antes del ajuste","Prima della correzione"):
             tr("Жёлтый оттенок? Уменьши температуру","Yellow cast? Lower the temperature","Teinte jaune ? Baissez la température","¿Tono amarillo? Baja la temperatura","Tono giallo? Riduci la temperatura");
-        status.setText(hint);guide.setContentDescription(hint);
+        status.setText(!back&&!selected?outlineHint():hint);guide.setContentDescription(hint);
     }
     private void controls(){
         controls.removeAllViews();
@@ -117,9 +170,7 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
             button(first,"rotate",tr("Повернуть","Rotate","Tourner","Girar","Ruota"),false,()->{
                 Diagnostics.event("label_rotate");
                 discardProof();turns=(turns+1)%4;
-                float[] rotated=new float[8];
-                for(int i=0;i<8;i+=2){rotated[(i+2)%8]=1-quad[i+1];rotated[(i+3)%8]=quad[i];}
-                quad=rotated;guide.invalidate();controls();status.setText(instruction());
+                rotateSelection();guide.invalidate();controls();status.setText(instruction());
             });
             button(first,"enhance",adjust()+(enhance?" ✓":" –"),enhance,()->{
                 Diagnostics.event("label_adjust");enhance=!enhance;
@@ -127,10 +178,22 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
             });
             button(first,"preview",tr("Свет и цвет","Light & color","Lumière","Luz y color","Luce e colore"),false,()->render(false));
             button(second,"retake",tr("Переснять","Retake","Reprendre","Repetir","Ripeti"),false,()->{
-                Diagnostics.event("label_retake");discardProof();source=null;original=null;turns=warmth=brightness=0;
+                Diagnostics.event("label_retake");discardProof();source=null;original=null;turns=warmth=brightness=0;selected=oval=restoring=false;
                 quad=LabelProcessor.bounds();controls();surface.setVisibility(View.VISIBLE);requestCamera();
             });
-            button(second,"accept",tr("Готово","Use photo","Valider","Usar foto","Usa foto"),true,()->render(true));
+            if(!back){
+                button(second,"shape",oval?tr("Овал ✓","Oval ✓","Ovale ✓","Óvalo ✓","Ovale ✓"):tr("Овал","Oval","Ovale","Óvalo","Ovale"),oval,()->{
+                    oval=!oval;guide.invalidate();controls();
+                });
+                LinearLayout extra=row();
+                button(extra,"photoOnly",tr("Сохранить без макета","Photo only","Photo seule","Solo foto","Solo foto"),false,()->{
+                    setResult(RESULT_OK,new Intent().putExtra("photo",original).putExtra("original",original).putExtra("paper",""));finish();
+                });
+                button(extra,"accept",tr("Проверить","Review","Vérifier","Revisar","Verifica"),true,()->{
+                    if(!selected){status.setText(outlineHint());return;}
+                    render(false);
+                });
+            }else button(second,"accept",tr("Готово","Use photo","Valider","Usar foto","Usa foto"),true,()->render(true));
         }
         button(second,"cancel",tr("Отмена","Cancel","Annuler","Cancelar","Annulla"),false,this::onBackPressed);
         guide.setContentDescription(source==null?center():proof==null?instruction():adjust());
@@ -143,7 +206,9 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
         original=saved==null?getIntent().getStringExtra("original"):saved.getString("original");
         if(saved!=null){
             warmth=saved.getInt("warmth");brightness=saved.getInt("brightness");turns=saved.getInt("turns");enhance=saved.getBoolean("enhance");
-            if(LabelProcessor.valid(saved.getFloatArray("quad")))quad=saved.getFloatArray("quad");
+            if(original!=null&&LabelProcessor.valid(saved.getFloatArray("quad"))){
+                quad=saved.getFloatArray("quad");restoring=true;selected=saved.getBoolean("selected");oval=saved.getBoolean("oval");
+            }
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(INK);getWindow().setNavigationBarColor(INK);
@@ -176,7 +241,7 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
     }
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);out.putString("original",original);out.putFloatArray("quad",quad);
-        out.putInt("warmth",warmth);out.putInt("brightness",brightness);out.putBoolean("enhance",enhance);out.putInt("turns",turns);
+        out.putBoolean("selected",selected);out.putBoolean("oval",oval);out.putInt("warmth",warmth);out.putInt("brightness",brightness);out.putBoolean("enhance",enhance);out.putInt("turns",turns);
     }
     @Override public void onConfigurationChanged(Configuration c){
         super.onConfigurationChanged(c);
@@ -301,7 +366,10 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
                 int quality=LabelProcessor.quality(image);
                 main.post(()->{
                     if(isDestroyed()||isFinishing()){image.recycle();return;}
-                    working=false;original=url;source=image;controls();guide.invalidate();
+                    working=false;original=url;source=image;
+                    if(!back&&!restoring)quad=inset();
+                    controls();guide.invalidate();
+                    if(!back&&!restoring){locate(-1,-1);return;}
                     status.setText((quality==1?dim()+"\n":quality==2?blur()+"\n":"")+instruction());
                 });
             }catch(Exception|OutOfMemoryError e){
@@ -320,7 +388,7 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
     }
     private void discardProof(){proof=null;guide.invalidate();}
     private void render(boolean save){
-        working=true;status.setText("…");
+        working=true;disableActions();status.setText("…");
         float[] q=quad.clone();
         // Map oriented corners back to the original axes; the homography performs the rotation too.
         for(int i=0;i<8;i+=2)for(int j=0;j<turns;j++){
@@ -339,7 +407,7 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
                     working=false;
                     if(save){
                         Diagnostics.event("label_accepted");
-                        setResult(RESULT_OK,new Intent().putExtra("photo",url).putExtra("original",original));finish();
+                        setResult(RESULT_OK,new Intent().putExtra("photo",url).putExtra("original",original).putExtra("paper",back?"":oval?"oval":"rect"));finish();
                     }else{
                         proof=out;guide.invalidate();controls();
                     }
@@ -378,10 +446,14 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
                         float[] next=quad.clone();
                         next[drag]=Math.min(1,Math.max(0,(event.getX()-rect.left)/rect.width()));
                         next[drag+1]=Math.min(1,Math.max(0,(event.getY()-rect.top)/rect.height()));
-                        if(LabelProcessor.valid(next)){quad=next;invalidate();}
+                        if(LabelProcessor.valid(next)){quad=next;selected=true;invalidate();status.setText(instruction());}
                     }
                     break;
-                case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:drag=-1;invalidate();break;
+                case MotionEvent.ACTION_UP:
+                    if(drag<0&&rect.contains(event.getX(),event.getY())&&!back)
+                        locate((event.getX()-rect.left)/rect.width(),(event.getY()-rect.top)/rect.height());
+                    drag=-1;invalidate();break;
+                case MotionEvent.ACTION_CANCEL:drag=-1;invalidate();break;
             }
             return true;
         }
@@ -409,10 +481,20 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
             float scale=Math.min((w-2*pad)/(angle%2==0?iw:ih),(h-2*pad)/(angle%2==0?ih:iw));
             if(scale<=0)return;
             Matrix m=new Matrix();m.setTranslate(-iw/2f,-ih/2f);m.postRotate(angle*90);m.postScale(scale,scale);m.postTranslate(w/2f,h/2f);
-            rect.set(0,0,iw,ih);m.mapRect(rect);pen.setAlpha(255);c.drawBitmap(image,m,pen);
+            rect.set(0,0,iw,ih);m.mapRect(rect);pen.setAlpha(255);
+            c.save();
+            if(proof!=null&&oval){Path border=new Path();border.addOval(rect,Path.Direction.CW);c.clipPath(border);}
+            c.drawBitmap(image,m,pen);c.restore();
             if(proof!=null)return;
             Path path=new Path();path.moveTo(x(0),y(0));
             for(int i=2;i<8;i+=2)path.lineTo(x(i),y(i));path.close();
+            if(oval){
+                Matrix ovalMatrix=new Matrix();
+                if(ovalMatrix.setPolyToPoly(new float[]{0,0,1,0,1,1,0,1},0,
+                    new float[]{x(0),y(0),x(2),y(2),x(4),y(4),x(6),y(6)},0,4)){
+                    path.reset();path.addOval(0,0,1,1,Path.Direction.CW);path.transform(ovalMatrix);
+                }
+            }
             c.save();c.clipOutPath(path);c.drawColor(0x88000000);c.restore();
             pen.setColor(0xfffda2af);pen.setStrokeWidth(dp(2));c.drawPath(path,pen);
             for(int i=0;i<8;i+=2){

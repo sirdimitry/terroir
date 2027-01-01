@@ -94,6 +94,21 @@ final class PaddleOcr {
             return decode(((float[][][])r.get(0).getValue())[0],dict);
         }finally{if(scaled!=crop)scaled.recycle();}
     }
+    static List<Box> layout(Context c,Bitmap image)throws Exception{
+        int ow=image.getWidth(),oh=image.getHeight();
+        double scale=Math.min(1,640.0/Math.max(ow,oh));
+        int w=Math.max(32,32*(int)Math.round(ow*scale/32)),h=Math.max(32,32*(int)Math.round(oh*scale/32));
+        OrtEnvironment env=OrtEnvironment.getEnvironment();
+        try(OrtSession.SessionOptions opt=new OrtSession.SessionOptions()){
+            opt.setIntraOpNumThreads(2);opt.setInterOpNumThreads(1);
+            Bitmap input=Bitmap.createScaledBitmap(image,w,h,true);
+            try(OrtSession detector=env.createSession(model(c,0).getPath(),opt);
+                OnnxTensor tensor=OnnxTensor.createTensor(env,FloatBuffer.wrap(chw(input,w,h,false,w)),new long[]{1,3,h,w});
+                OrtSession.Result result=detector.run(Collections.singletonMap("x",tensor))){
+                return boxes(((float[][][][])result.get(0).getValue())[0][0],ow,oh);
+            }finally{if(input!=image)input.recycle();}
+        }
+    }
     static String read(Context c,Bitmap original)throws Exception{
         OrtEnvironment env=OrtEnvironment.getEnvironment();
         try(OrtSession.SessionOptions opt=new OrtSession.SessionOptions()){
