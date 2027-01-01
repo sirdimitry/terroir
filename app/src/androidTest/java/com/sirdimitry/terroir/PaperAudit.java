@@ -162,6 +162,8 @@ final class PaperAudit {
         waitFor(r,"painted&&document.querySelectorAll('.paper').length===3");
         for(int n:new int[]{50,30,20,10}){
             r.js("prefs.capacity="+n+";renderShelf();true");
+            waitFor(r,"document.querySelectorAll('.paper[data-fit=ready]').length===3");
+            check("true".equals(r.js("Array.from(document.querySelectorAll('.paper')).every(x=>x.getAttribute('preserveAspectRatio')==='xMidYMid meet'&&x.getAttribute('height')===(x.dataset.uid==='tall'?'74':'55')&&x.getAttribute('width')===(x.dataset.uid==='tall'?'32':x.dataset.uid==='glare'?'36':'42'))")),"proportional fit "+n);
             waitFor(r,"document.querySelectorAll('.paper').length===3&&Array.from(document.querySelectorAll('.paper')).every(x=>x.getBoundingClientRect().width>12&&x.getAttribute('href')!==qaSource)");
         }
         Thread.sleep(4200);shot(r,"new-shelf");

@@ -167,17 +167,42 @@ function labelFailed(img){
  img.remove()
 }
 let glassSequence=0;
+// Inspect the already decoded local PNG in the same paint. Keep the native
+// cylindrical mesh and let SVG scale it uniformly, including older cached art.
+function fitPersonalLabel(image){
+ const svg=image.ownerSVGElement;
+ if(!svg||!image.isConnected)return;
+ const box=['width','height'].map(k=>image.getAttribute(k));
+ let ratio=0;
+ try{
+   image.removeAttribute('width');image.removeAttribute('height');
+   const size=image.getBBox();
+   if(size.width>0)ratio=size.height/size.width;
+ }catch(_){ratio=0}finally{
+   image.setAttribute('width',box[0]);image.setAttribute('height',box[1]);
+ }
+ if(ratio>1.8&&svg.dataset.still==='1'){
+   // Slim, high-shouldered glass. The straight wall spans y=48..125.
+   svg.querySelector('.body').setAttribute('d','M23 3h14v28c0 8 10 8 10 17v77q0 7-7 7H20q-7 0-7-7V48c0-9 10-9 10-17Z');
+   svg.querySelector('.shine').setAttribute('d','M25 5v25q0 6-5 10l-3 5');
+   svg.querySelector('.base').setAttribute('d','M17 127q13 3 26 0');
+   image.setAttribute('x',14);image.setAttribute('y',50);
+   image.setAttribute('width',32);image.setAttribute('height',74);
+ }
+ image.dataset.fit='ready';
+ b.labelState('front','visible',true,image.dataset.back==='1');
+}
 function personalBottle(x,glass,sparkling,shape,photo){
  const gradient='glass'+(++glassSequence),width=sparkling?42:36;
  const paper=photo&&paperReady(x);
- const overlay=paper?'<image class="paper" x="'+(30-width/2)+'" y="65" width="'+width+'" height="55" preserveAspectRatio="xMidYMid meet" href="'+e(photo)+'" data-uid="'+e(x.uid||'')+'" data-back="'+(x.backPhoto?1:0)+'" onload="b.labelState(&quot;front&quot;,&quot;visible&quot;,true,this.dataset.back===&quot;1&quot;)" onerror="labelFailed(this)"/>':'';
+ const overlay=paper?'<image class="paper" x="'+(30-width/2)+'" y="65" width="'+width+'" height="55" preserveAspectRatio="xMidYMid meet" href="'+e(photo)+'" data-uid="'+e(x.uid||'')+'" data-back="'+(x.backPhoto?1:0)+'" onload="fitPersonalLabel(this)" onerror="labelFailed(this)"/>':'';
  return '<div class="shelf-art personal-glass '+(paper?'with-paper':'lost-label')+'" aria-label="'+e(paper?labelText('front'):outlineText())+'">'+
- '<svg aria-hidden="true" viewBox="0 0 60 136"><defs><linearGradient id="'+gradient+'">'+
+ '<svg aria-hidden="true" viewBox="0 0 60 136" data-still="'+(sparkling?0:1)+'"><defs><linearGradient id="'+gradient+'">'+
  '<stop stop-color="#101410"/><stop offset=".09" stop-color="'+glass+'"/><stop offset=".18" stop-color="#727865"/><stop offset=".25" stop-color="'+glass+'"/><stop offset=".62" stop-color="#22291e"/><stop offset=".85" stop-color="'+glass+'"/><stop offset="1" stop-color="#0e130d"/></linearGradient></defs>'+
- '<path fill="url(#'+gradient+')" stroke="#121810" stroke-width=".6" d="'+shape+'"/>'+
+ '<path class="body" fill="url(#'+gradient+')" stroke="#121810" stroke-width=".6" d="'+shape+'"/>'+
  '<path fill="#352522" d="M22 3h16v26H22z"/><path d="M22 6h16M22 26h16" stroke="#ae9062"/>'+
- '<path fill="none" stroke="#fff" opacity=".29" stroke-width="1.5" stroke-linecap="round" d="M25 5v30q0 7 -6 15M16 57l-1 5"/>'+
- '<path d="M14 126q16 4 32 0" fill="none" stroke="#10140d" stroke-width="3"/>'+overlay+
+ '<path class="shine" fill="none" stroke="#fff" opacity=".29" stroke-width="1.5" stroke-linecap="round" d="M25 5v30q0 7 -6 15M16 57l-1 5"/>'+
+ '<path class="base" d="M14 126q16 4 32 0" fill="none" stroke="#10140d" stroke-width="3"/>'+overlay+
  '</svg><span class="shelf-label" '+(paper?'hidden':'')+'>'+(paper?'':'✎')+'</span></div>'
 }
 function shelfBottleHTML(x){
