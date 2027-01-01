@@ -76,6 +76,23 @@ public class UiAuditRunner extends Instrumentation {
                 for(int n=0;n<100;n++){catalogQA=js("window.catalogQA");if(!"null".equals(catalogQA))break;Thread.sleep(150);}
                 if(!"true".equals(catalogQA))throw new AssertionError("Catalogue regression: "+catalogQA);
                 Log.i("TerroirUIQA","CATALOGUE 603 unique shop rows, exact SKU beyond 500, old price/results on failure, navigation and identity guard PASS");
+                js("window.combinedQA=null;auditCombinedCatalogues().then(r=>window.combinedQA=r);true");
+                String combinedQA="null";
+                for(int n=0;n<100;n++){combinedQA=js("window.combinedQA");if(!"null".equals(combinedQA))break;Thread.sleep(150);}
+                if(!"true".equals(combinedQA))throw new AssertionError("Combined catalogue reconciliation: "+combinedQA);
+                Log.i("TerroirUIQA","COMBINED CATALOGUES all six sources, Lenta priority / price, personal originals and partial UI PASS");
+                String sku="123456",safe="https://lenta.com/product/sample-bottle-123456/";
+                if(!LentaProductDetails.permitted(sku,safe)||LentaProductDetails.permitted(sku,"https://lenta.com/product/sample-bottle-123457/")||LentaProductDetails.permitted(sku,"https://evil.example/product/sample-bottle-123456/")||LentaProductDetails.permitted(sku,safe+"?redirect=x"))throw new AssertionError("Unsafe product detail URL");
+                String ld="<script type=\"application/ld+json\">{\"@type\":\"Product\",\"sku\":\"123456\",\"name\":\"Synthetic Wine\",\"description\":\"Sample description\",\"offers\":{\"price\":999}}</script>";
+                JSONObject decoded=LentaProductDetails.parse(sku,ld);
+                if(!decoded.optString("description").equals("Sample description")||decoded.has("price"))throw new AssertionError("Lenta structured description / price separation");
+                String html="<h1>Synthetic Wine</h1><div>Артикул</div><div>123456</div><h2>Описание</h2><p>Sample description</p><h2>Отзывы</h2><p>Different text</p>";
+                JSONObject visible=LentaProductDetails.parse(sku,html);
+                if(!visible.optString("description").equals("Sample description"))throw new AssertionError("Lenta visible description extraction");
+                boolean mismatch=false;try{LentaProductDetails.parse("123457",html);}catch(IOException expectedMismatch){mismatch=true;}
+                if(!mismatch)throw new AssertionError("Mismatched public card accepted");
+                Log.i("TerroirUIQA","LENTA product metadata JSON-LD/visible section, exact SKU and no public page price PASS");
+
                 String installed=getTargetContext().getPackageManager().getPackageInfo(getTargetContext().getPackageName(),0).versionName;
                 String versionCheck=js("(()=>{let expected="+JSONObject.quote(installed)+";if(b.appVersion()!==expected||installedVersion()!==expected)return false;for(let lang of ['ru','en','fr','es','it']){auditSetup(lang,'settings');let row=$('#app-version');if(!row||row.querySelector('strong').textContent!==expected||row.querySelector('span').textContent!==T('\\u0412\\u0435\\u0440\\u0441\\u0438\\u044f \\u043f\\u0440\\u0438\\u043b\\u043e\\u0436\\u0435\\u043d\\u0438\\u044f')||row.getBoundingClientRect().width>innerWidth)return false}auditSetup('ru','shelf');return true})()");
                 if(!"true".equals(versionCheck))throw new AssertionError("Visible version in five settings locales failed: "+versionCheck);
@@ -143,6 +160,15 @@ public class UiAuditRunner extends Instrumentation {
                     String noCut=js("(()=>{let o=shelf[0];o.art='https://terroir.local/art/abcd1234.png';o.artKey=artKey(o);renderDetail();let raw=$('.hero .catalog-fallback');let cut=$('.hero .cutout');if(!raw||!cut)return false;shelfPackshotLoaded(raw);shelfPackshotFailed(cut);return raw.parentElement.classList.contains('packshot-ready')&&!raw.parentElement.classList.contains('cutout-ready')&&getComputedStyle(raw).visibility==='visible'})()");
                     if(!"true".equals(noCut))throw new AssertionError("Broken cutout hid correct catalogue photo "+noCut);
                     Log.i("TerroirUIQA","REAL catalogue-photo shelf and detail fallback, wrong SKU/year rejection, corrupt cutout PASS");
+                    String ownFront=js("(()=>{let o=shelf[0];o.photoRole='front';o.frontPaper='rect';o.frontOriginal='https://terroir.local/photo/ab3123.jpg';o.labelArt='https://terroir.local/art/abcd1234.png';o.labelArtKey=labelKey(o);let key=catalogueRef(o).key;o.catalogImageCache={key,photo:o.photo};renderDetail();return !!$('.hero .personal-glass')&&!!$('.hero .catalog-fallback')&&o.frontOriginal.endsWith('ab3123.jpg')})()");
+                    if(!"true".equals(ownFront))throw new AssertionError("Catalog image must overlay a personal front");
+                    Thread.sleep(800);
+                    String preferred=js("(()=>{let img=$('.hero .catalog-fallback');return img.naturalWidth>0&&img.parentElement.classList.contains('packshot-ready')&&getComputedStyle(img.parentElement.querySelector('svg')).visibility==='hidden'})()");
+                    if(!"true".equals(preferred))throw new AssertionError("Catalog priority not visible");
+                    String restore=js("(()=>{let img=$('.hero .catalog-fallback');img.dataset.next='[]';shelfPackshotFailed(img);return getComputedStyle($('.hero .shelf-art svg')).visibility==='visible'&&shelf[0].photoRole==='front'&&shelf[0].frontOriginal.endsWith('ab3123.jpg')})()");
+                    if(!"true".equals(restore))throw new AssertionError("Personal fallback lost after catalog failure");
+                    Log.i("TerroirUIQA","CATALOGUE PRIORITY actual cached photo over personal front and failure restores personal art PASS");
+
                 }finally{js("window.shelfForeground=true");photoFile.delete();}
                 Log.i("TerroirUIQA","SKU images ordering, unsafe/wrong SKU rejection, original URL and lookup without GTIN PASS");
                 Log.i("TerroirUIQA","BOTTLE silhouette and rectangular photo rejection PASS");

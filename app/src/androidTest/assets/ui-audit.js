@@ -86,3 +86,31 @@ async function auditCatalogueRegression(){
   return true;
  }catch(ex){return String(ex)}finally{call=savedCall;save=savedSave;shelf=savedShelf;stats=savedStats;prefs.store=savedStore;tab=savedTab;current=savedCurrent;catalogState=savedCatalogState;shelfPriceAttempt.clear()}
 }
+
+// Exercise the real saved-card click handler with synthetic responses from all six sources.
+async function auditCombinedCatalogues(){
+ const keep={call,save,shelf,stats,store:prefs.store,tab,current,foreground:window.shelfForeground,error:catalogRefreshError};
+ try{
+  if(shelfPriceWorking)await shelfPriceWorking;
+  prefs.store='9988';window.shelfForeground=false;catalogRefreshError='';stats={...stats,lenta:{updated:Date.now(),count:2,note:'shop 9988'}};
+  const image='https://cdn.api.lenta.com/resample/900x900/photo/123456/synthetic.png';
+  const base={uid:'catalog-combine-qa',name:'Example Reserve',brand:'Example',barcode:'12345670',year:'2022',volume:'187 ml',abv:'7.5',kind:'Sparkling',photo:'https://terroir.local/photo/aabb11.jpg',photoRole:'front',frontOriginal:'https://terroir.local/photo/aabb12.jpg',backPhoto:'https://terroir.local/photo/aabb13.jpg',myRating:'4.5',notes:'keep',purchasePrice:'123',fieldSources:{brand:'manual'}};
+  const market={source:'lenta',id:'123456',shop:'9988',name:base.name,brand:base.brand,barcode:base.barcode,volume:'0.187 l',year:base.year,abv:base.abv,kind:base.kind,photo:image,description:'Lenta description',price:'499.99',seen:Date.now()};
+  const other={...market,source:'openfoodfacts',id:'synthetic',shop:'',photo:'https://images.openfoodfacts.org/images/products/123/fixture.jpg',description:'Secondary',country:'Italy',price:'9999'};
+  let visited=new Set();shelf=[base];current=base;tab='detail';save=()=>true;
+  call=async(method,...args)=>{
+   if(method==='search'){const source=args[0];visited.add(source);if(source==='lenta')return [market];if(source==='openfoodfacts')return [other];if(source==='lwin')throw Error('offline');return []}
+   if(method==='barcode')return other;
+   if(method==='wineSensed'){visited.add('winesensed');return []}
+   throw Error('Unexpected '+method);
+  };
+  renderDetail();const button=$('[data-act=compare]');if(!button||button.textContent!==syncText('button'))throw Error('combined button');
+  button.click();for(let i=0;i<80&&matchTarget?.uid!==base.uid;i++)await new Promise(r=>setTimeout(r,25));
+  if(matchTarget?.uid!==base.uid||visited.size!==6||!$('#detail-extra .catalog-match'))throw Error('six source UI');
+  if(base.description!=='Lenta description'||base.country!=='Italy'||base.linked.price!=='499.99'||base.purchasePrice!=='123')throw Error('priority / price');
+  if(base.photo!=='https://terroir.local/photo/aabb11.jpg'||base.frontOriginal!=='https://terroir.local/photo/aabb12.jpg'||base.backPhoto!=='https://terroir.local/photo/aabb13.jpg'||base.notes!=='keep'||base.myRating!=='4.5')throw Error('personal evidence lost');
+  if(!$('.hero .personal-glass .catalog-fallback')||!$('.hero .catalog-origin')||!$('#detail-extra').textContent.includes(syncText('partial')))throw Error('catalogue photo and partial result');
+  if(document.documentElement.scrollWidth>innerWidth+3)throw Error('combined screen overflow');
+  return true;
+ }catch(ex){return String(ex)}finally{call=keep.call;save=keep.save;shelf=keep.shelf;stats=keep.stats;prefs.store=keep.store;tab=keep.tab;current=keep.current;window.shelfForeground=keep.foreground;catalogRefreshError=keep.error;matchTarget=null;matchRecords=[];}
+}
