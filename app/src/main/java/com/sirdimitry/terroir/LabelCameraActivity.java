@@ -72,7 +72,8 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
             main.post(()->{
                 if(isDestroyed()||isFinishing())return;
                 working=false;
-                if(found!=null){quad=found.corners;for(int i=0;i<turns;i++)rotateSelection();oval=found.oval;selected=true;}
+                topArc=bottomArc=0;
+                if(found!=null&&!(turns!=0&&found.topArc>0)){topArc=found.topArc;bottomArc=found.bottomArc;quad=found.corners;for(int i=0;i<turns;i++)rotateSelection();oval=found.oval;selected=true;}
                 else if(x>=0){
                     float cx=Math.max(.31f,Math.min(.69f,x)),cy=Math.max(.2f,Math.min(.8f,y));
                     quad=new float[]{cx-.3f,cy-.19f,cx+.3f,cy-.19f,cx+.3f,cy+.19f,cx-.3f,cy+.19f,cx-.3f,cy+.19f};
@@ -85,6 +86,7 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
     private int warmth,brightness;
     private int lang,turns,session;
     private String original;
+    private float topArc,bottomArc;
     private float[] quad=LabelProcessor.bounds();
     private String tr(String... options){return options[lang];}
     private int dp(int d){return Math.round(d*getResources().getDisplayMetrics().density);}
@@ -170,6 +172,7 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
             button(first,"rotate",tr("Повернуть","Rotate","Tourner","Girar","Ruota"),false,()->{
                 Diagnostics.event("label_rotate");
                 discardProof();turns=(turns+1)%4;
+                if(topArc>0){topArc=bottomArc=0;selected=false;}
                 rotateSelection();guide.invalidate();controls();status.setText(instruction());
             });
             button(first,"enhance",adjust()+(enhance?" ✓":" –"),enhance,()->{
@@ -179,11 +182,11 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
             button(first,"preview",tr("Свет и цвет","Light & color","Lumière","Luz y color","Luce e colore"),false,()->render(false));
             button(second,"retake",tr("Переснять","Retake","Reprendre","Repetir","Ripeti"),false,()->{
                 Diagnostics.event("label_retake");discardProof();source=null;original=null;turns=warmth=brightness=0;selected=oval=restoring=false;
-                quad=LabelProcessor.bounds();controls();surface.setVisibility(View.VISIBLE);requestCamera();
+                topArc=bottomArc=0;quad=LabelProcessor.bounds();controls();surface.setVisibility(View.VISIBLE);requestCamera();
             });
             if(!back){
                 button(second,"shape",oval?tr("Овал ✓","Oval ✓","Ovale ✓","Óvalo ✓","Ovale ✓"):tr("Овал","Oval","Ovale","Óvalo","Ovale"),oval,()->{
-                    oval=!oval;guide.invalidate();controls();
+                    topArc=bottomArc=0;oval=!oval;guide.invalidate();controls();
                 });
                 LinearLayout extra=row();
                 button(extra,"photoOnly",tr("Сохранить без макета","Photo only","Photo seule","Solo foto","Solo foto"),false,()->{
@@ -207,7 +210,7 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
         if(saved!=null){
             warmth=saved.getInt("warmth");brightness=saved.getInt("brightness");turns=saved.getInt("turns");enhance=saved.getBoolean("enhance");
             if(original!=null&&LabelProcessor.valid(saved.getFloatArray("quad"))){
-                quad=saved.getFloatArray("quad");restoring=true;selected=saved.getBoolean("selected");oval=saved.getBoolean("oval");
+                topArc=saved.getFloat("topArc");bottomArc=saved.getFloat("bottomArc");quad=saved.getFloatArray("quad");restoring=true;selected=saved.getBoolean("selected");oval=saved.getBoolean("oval");
             }
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -241,6 +244,7 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
     }
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);out.putString("original",original);out.putFloatArray("quad",quad);
+        out.putFloat("topArc",topArc);out.putFloat("bottomArc",bottomArc);
         out.putBoolean("selected",selected);out.putBoolean("oval",oval);out.putInt("warmth",warmth);out.putInt("brightness",brightness);out.putBoolean("enhance",enhance);out.putInt("turns",turns);
     }
     @Override public void onConfigurationChanged(Configuration c){
@@ -399,7 +403,7 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
         long start=SystemClock.elapsedRealtime();Diagnostics.task("crop","start",0);
         worker.execute(()->{
             try{
-                Bitmap out=cached==null?LabelProcessor.crop(input,q,correct,temp,lightness):cached;
+                Bitmap out=cached==null?LabelProcessor.crop(input,q,correct,temp,lightness,topArc,bottomArc):cached;
                 String url=save?LabelProcessor.store(this,null,out):null;
                 Diagnostics.task("crop","end",SystemClock.elapsedRealtime()-start);
                 main.post(()->{
@@ -488,11 +492,19 @@ public final class LabelCameraActivity extends Activity implements SurfaceHolder
             if(proof!=null)return;
             Path path=new Path();path.moveTo(x(0),y(0));
             for(int i=2;i<8;i+=2)path.lineTo(x(i),y(i));path.close();
-            if(oval){
+            if(oval||topArc>0){
                 Matrix ovalMatrix=new Matrix();
                 if(ovalMatrix.setPolyToPoly(new float[]{0,0,1,0,1,1,0,1},0,
                     new float[]{x(0),y(0),x(2),y(2),x(4),y(4),x(6),y(6)},0,4)){
-                    path.reset();path.addOval(0,0,1,1,Path.Direction.CW);path.transform(ovalMatrix);
+                    path.reset();
+                    if(oval)path.addOval(0,0,1,1,Path.Direction.CW);
+                    else{
+                        path.moveTo(0,topArc*PaperOutline.bend(0));
+                        for(int i=1;i<=80;i++)path.lineTo(i/80f,topArc*PaperOutline.bend(i/80f));
+                        for(int i=80;i>=0;i--)path.lineTo(i/80f,1-bottomArc*PaperOutline.bend(i/80f));
+                        path.close();
+                    }
+                    path.transform(ovalMatrix);
                 }
             }
             c.save();c.clipOutPath(path);c.drawColor(0x88000000);c.restore();

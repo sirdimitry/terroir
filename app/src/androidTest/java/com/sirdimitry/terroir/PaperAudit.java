@@ -55,6 +55,32 @@ final class PaperAudit {
         if(id.equals("partial"))return Bitmap.createBitmap(b,360,0,540,1200);
         return b;
     }
+    static void wrapTest(int width){
+        Bitmap b=Bitmap.createBitmap(900,1200,Bitmap.Config.ARGB_8888);
+        Canvas c=new Canvas(b);Paint p=new Paint(3);c.drawColor(0xff402810);
+        int height=width*2;
+        for(int i=0;i<width;i++){
+            double x=(i+.5)*2/width-1;
+            float sag=(float)(width*.15*(1-Math.sqrt(1-x*x)));
+            float start=600-height/2+sag,end=600+height/2-sag;
+            p.setColor(0xffede1bd);c.drawRect(450-width/2+i,start,451-width/2+i,end,p);
+            p.setColor(0xffb57e26);c.drawRect(450-width/2+i,end-width*.09f,451-width/2+i,end-width*.045f,p);
+        }
+        p.setColor(0xff441122);p.setTextSize(width/6f);p.setTextAlign(Paint.Align.CENTER);
+        c.drawText("TEST",450,550,p);c.drawText("2024",450,670,p);
+        PaperOutline found=PaperOutline.detect(null,b,.5f,.5f);
+        check(found!=null&&found.topArc>0&&found.bottomArc>0,"curved paper "+width);
+        Bitmap flat=LabelProcessor.crop(b,found.corners,false,0,0,found.topArc,found.bottomArc);
+        for(int x=5;x<flat.getWidth()-5;x+=5){
+            int gold=0;
+            for(int y=flat.getHeight()*9/10;y<flat.getHeight();y++){
+                int color=flat.getPixel(x,y);
+                if(Color.red(color)>140&&Color.blue(color)<80)gold++;
+            }
+            check(gold>width*.02,"foil band");
+        }
+        flat.recycle();b.recycle();
+    }
     static void run(UiAuditRunner r,MainActivity a,String stage)throws Exception{
         if(stage.equals("paperUI")){entry(r,a);return;}
         if(stage.equals("paperRestore")){
@@ -72,6 +98,7 @@ final class PaperAudit {
             waitFor(r,"$('.hero .paper')&&$('.hero .paper').getAttribute('href')===reopened.labelArt");
             shot(r,"saved-detail");return;
         }
+        wrapTest(260);wrapTest(450);
         int count=0;double sum=0;
         JSONArray cases=new JSONArray(new String(LightingAudit.asset(r,"manifest.json"),"UTF-8"));
         for(int i=0;i<cases.length();i++){

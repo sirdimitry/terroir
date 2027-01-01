@@ -68,6 +68,9 @@ final class LabelProcessor {
         return crop(b,q,adjust,0,0);
     }
     static Bitmap crop(Bitmap b,float[] q,boolean adjust,int warmth,int brightness){
+        return crop(b,q,adjust,warmth,brightness,0,0);
+    }
+    static Bitmap crop(Bitmap b,float[] q,boolean adjust,int warmth,int brightness,float top,float bottom){
         if(!valid(q))throw new IllegalArgumentException();
         float[] p=q.clone();
         for(int i=0;i<8;i++)p[i]*=(i%2==0?b.getWidth():b.getHeight());
@@ -80,6 +83,19 @@ final class LabelProcessor {
         Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(out);canvas.drawColor(Color.WHITE);
         canvas.drawBitmap(b,m,new Paint(Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG));
+        if(top+bottom>0){
+            Bitmap flat=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+            Canvas target=new Canvas(flat);
+            Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG);
+            Rect src=new Rect(),dst=new Rect();
+            for(int x=0;x<w;x++){
+                float bend=PaperOutline.bend((x+.5f)/w);
+                src.set(x,Math.round(h*top*bend),x+1,h-Math.round(h*bottom*bend));
+                dst.set(x,0,x+1,h);
+                target.drawBitmap(out,src,dst,paint);
+            }
+            out.recycle();out=flat;
+        }
         if(adjust||warmth!=0||brightness!=0)enhance(out,adjust,warmth,brightness);
         return out;
     }

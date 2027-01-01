@@ -9,6 +9,7 @@ final class PaperOutline {
     final float[] corners;
     final boolean oval;
     final double score;
+    float topArc,bottomArc;
     PaperOutline(float[] p,boolean ellipse,double confidence){corners=p;oval=ellipse;score=confidence;}
 
     static PaperOutline detect(Context c,Bitmap src,float tx,float ty){
@@ -131,7 +132,105 @@ final class PaperOutline {
             }
         }
         if(best!=null&&!best.oval)recoverMargin(best.corners,rgb,w,h);
-        return best;
+        if(best!=null)return best;
+        PaperOutline curved=curvedPaper(rgb,w,h,seen,queue,moves);
+        if(curved==null)return null;
+        float[] p=curved.corners;
+        if(tx>=0)return tx>p[0]&&tx<p[2]&&ty>p[1]&&ty<p[5]?curved:null;
+        if(c==null)return null;
+        if(text==null)try{text=PaddleOcr.layout(c,src);}catch(Exception|LinkageError ex){return null;}
+        int lines=0;
+        for(PaddleOcr.Box b:text){
+            float x=b.x()/src.getWidth(),y=b.y()/src.getHeight();
+            if(x>p[0]&&x<p[2]&&y>p[1]&&y<p[5])lines++;
+        }
+        return lines>=2?curved:null;
+    }
+
+    // Only for tall pale wraps with two convex ends. A printed foil stripe can
+    // disconnect the bottom margin, so test all paper pixels at the ends.
+    private static PaperOutline curvedPaper(int[] rgb,int w,int h,int[] seen,int[] queue,int[] moves){
+        int n=w*h;
+        for(int i=0;i<n;i++){
+            int r=Color.red(rgb[i]),g=Color.green(rgb[i]),b=Color.blue(rgb[i]);
+            seen[i]=b>99&&g>120&&r>135&&r-b<79&&b-r<45?-1:0;
+        }
+        for(int i=0;i<n;i++){
+            if(seen[i]!=-1)continue;
+            int id=i+1,count=1,min=h,max=0;
+            queue[0]=i;seen[i]=id;
+            for(int at=0;at<count;at++){
+                int k=queue[at],y=k/w;
+                min=Math.min(min,y);max=Math.max(max,y);
+                for(int d:moves){
+                    int next=k+d;
+                    if(next<0||next>=n||seen[next]!=-1||Math.abs(k%w-next%w)>1)continue;
+                    seen[next]=id;queue[count++]=next;
+                }
+            }
+            int height=max-min;
+            if(count<n*.05||height<h*.25||min<3||max>h-4)continue;
+            int[] left=new int[h],right=new int[h];Arrays.fill(left,w);
+            for(int k=0;k<count;k++){
+                int y=queue[k]/w,x=queue[k]%w;
+                left[y]=Math.min(left[y],x);right[y]=Math.max(right[y],x);
+            }
+            float[] a=side(left,min,height),b=side(right,min,height);
+            float width=b[0]-a[0];
+            if(width<32||height<1.45*width||height>3.4*width||count<.58*width*height)continue;
+            int gaps=0;
+            for(int y=min+height/5;y<max-height/5;y++){
+                if(Math.abs(left[y]-at(a,y))>3||Math.abs(right[y]-at(b,y))>3)gaps++;
+            }
+            if(gaps>height*.04)continue;
+            int[] top=new int[41],bottom=new int[41];
+            for(int k=0;k<41;k++){
+                float u=.04f+.92f*k/40;
+                top[k]=h;
+                for(int y=min;y<=Math.min(h-1,max+height/10);y++){
+                    int x=Math.round(at(a,y)*(1-u)+at(b,y)*u);
+                    if(x<1||x>=w-1||seen[y*w+x]==0)continue;
+                    top[k]=Math.min(top[k],y);bottom[k]=y;
+                }
+            }
+            int[] upper=fit(top,1,width),lower=fit(bottom,-1,width);
+            if(upper==null||lower==null)continue;
+            float t=upper[0]+1.5f,d=lower[0]-.5f;
+            if(t<3||d>h-3||d-t<height*.78)continue;
+            float[] q={(at(a,t)+2)/w,t/h,(at(b,t)-1)/w,t/h,(at(b,d)-1)/w,d/h,(at(a,d)+2)/w,d/h};
+            if(!LabelProcessor.valid(q))continue;
+            PaperOutline wrap=new PaperOutline(q,false,0);
+            wrap.topArc=upper[1]/(d-t);wrap.bottomArc=lower[1]/(d-t);
+            return wrap;
+        }
+        return null;
+    }
+    private static float[] side(int[] edge,int y,int height){
+        int span=height/2;
+        float lo=0,hi=0;
+        for(int i=-5;i<=5;i++){lo+=edge[y+height/4+i];hi+=edge[y+height/4+span+i];}
+        float slope=(hi-lo)/(11*span);
+        return new float[]{lo/11-slope*(y+height/4),slope};
+    }
+    private static float at(float[] side,float y){return side[0]+side[1]*y;}
+    static float bend(float u){
+        float x=(u-.5f)*1.94f;
+        return 1-(float)Math.sqrt(Math.max(0,1-x*x));
+    }
+    private static int[] fit(int[] ends,int sign,float width){
+        int best=0;int[] result=null;
+        float[] offset=new float[41];
+        for(int amplitude=0;amplitude<=width*.36;amplitude++){
+            for(int i=0;i<41;i++)offset[i]=ends[i]-sign*amplitude*bend(.04f+.92f*i/40);
+            Arrays.sort(offset);
+            int center=Math.round(offset[20]),score=0,hits=0;
+            for(float v:offset){
+                if(Math.abs(v-center)<2.2)hits++;
+                score+=Math.max(0,5-Math.round(2*Math.abs(v-center)));
+            }
+            if(hits>=29&&score>best){best=score;result=new int[]{center,amplitude};}
+        }
+        return result!=null&&result[1]>=width*.06?result:null;
     }
     // A printed rule can split paper into an interior and four disconnected strips.
     // Expand only if all four sides return to the same paper colour after the rule
